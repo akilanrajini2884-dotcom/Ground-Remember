@@ -9,7 +9,7 @@
     content="NinaivuMap is an illustrative demo historical hazard and civic memory map warning people about forgotten floodplains, dried lakes, open wells, industrial waste sites, and landslide zones across Tamil Nadu."
   />
 
-  <!-- Fonts (with crisp system fallbacks) -->
+  <!-- Fonts: Inter + Noto Sans Tamil (clean Unicode rendering) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -27,36 +27,131 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Top Navigation Bar -->
-  <header class="navbar" role="banner">
-    <div class="navbar-inner">
-      <a href="#top" class="brand" id="brand-reset" aria-label="NinaivuMap Home — Reset map view">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="16" cy="14" r="11" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6" />
-            <path d="M16 4C11.0294 4 7 8.02944 7 13C7 19.25 16 28 16 28C16 28 25 19.25 25 13C25 8.02944 20.9706 4 16 4Z" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-width="2" />
-            <circle cx="16" cy="13" r="3.5" fill="#f59e0b" />
+  <div class="app-shell" id="app-shell">
+    <!-- Mobile Top Bar (visible <= 960px) -->
+    <header class="mobile-topbar" id="mobile-topbar" aria-label="Mobile navigation">
+      <button
+        type="button"
+        id="mobile-menu-btn"
+        class="mobile-icon-btn"
+        aria-label="Open navigation menu"
+        aria-controls="sidebar"
+        aria-expanded="false"
+      >
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <a href="#top" class="brand brand-mobile" id="mobile-brand-reset" aria-label="NinaivuMap Home">
+        <span class="brand-circle" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3.5C8.41 3.5 5.5 6.41 5.5 10C5.5 14.75 12 20.5 12 20.5C12 20.5 18.5 14.75 18.5 10C18.5 6.41 15.59 3.5 12 3.5Z" fill="#FFFFFF" fill-opacity="0.96" />
+            <circle cx="12" cy="10" r="2.7" fill="#F97316" />
           </svg>
         </span>
-        <span class="brand-text">
-          <span class="brand-name">Ninaivu<span class="brand-accent">Map</span></span>
-          <span class="brand-sub" id="brand-sub">நினைவு • Memory Map</span>
-        </span>
+        <span class="brand-name">NinaivuMap</span>
+        <span class="brand-badge" id="mobile-brand-badge">Demo</span>
       </a>
 
-      <!-- Search Bar -->
-      <div class="search-wrapper" role="search">
+      <button
+        type="button"
+        id="mobile-search-btn"
+        class="mobile-icon-btn"
+        aria-label="Search areas"
+      >
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8" />
+          <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Backdrop for mobile drawer -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Full-Height Left Collapsible Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary sidebar navigation">
+      <!-- Circular Collapse Toggle on Right Border Edge (Desktop) -->
+      <button
+        type="button"
+        id="sidebar-collapse-btn"
+        class="sidebar-collapse-btn"
+        aria-label="Collapse sidebar"
+        aria-expanded="true"
+        title="Collapse sidebar"
+      >
+        <svg class="collapse-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M7.5 4.5L4 8L7.5 11.5M12 4.5L8.5 8L12 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <!-- Mobile Close Button inside Drawer -->
+      <button
+        type="button"
+        id="sidebar-mobile-close"
+        class="sidebar-mobile-close"
+        aria-label="Close navigation menu"
+      >
+        &times;
+      </button>
+
+      <!-- Top Brand Header -->
+      <div class="sidebar-header">
+        <a href="#top" class="brand" id="brand-reset" aria-label="NinaivuMap Home — Reset map view">
+          <span class="brand-circle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3.5C8.41 3.5 5.5 6.41 5.5 10C5.5 14.75 12 20.5 12 20.5C12 20.5 18.5 14.75 18.5 10C18.5 6.41 15.59 3.5 12 3.5Z" fill="#FFFFFF" fill-opacity="0.96" />
+              <circle cx="12" cy="10" r="2.7" fill="#F97316" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title-row">
+              <span class="brand-name">NinaivuMap</span>
+              <span class="brand-badge" id="brand-badge">Demo</span>
+            </span>
+            <span class="brand-sub" id="sidebar-zone-count">10 mapped zones</span>
+          </span>
+        </a>
+      </div>
+
+      <!-- Action Row: + Report Danger & Square Search Toggle -->
+      <div class="sidebar-actions">
+        <button type="button" id="sidebar-report-btn" class="btn-sidebar-primary">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 4.5V15.5M4.5 10H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span class="sidebar-label" id="sidebar-report-label">Report Danger</span>
+        </button>
+
+        <button
+          type="button"
+          id="sidebar-search-toggle"
+          class="btn-sidebar-square"
+          aria-label="Toggle area search"
+          aria-expanded="false"
+          title="Search area or city"
+        >
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75" />
+            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Collapsible Search Bar inside Sidebar -->
+      <div class="search-wrapper" id="sidebar-search-wrap" role="search" hidden>
         <div class="search-box">
           <label for="search-input" class="sr-only" id="search-label">Search area name, city, or hazard</label>
           <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M9 15.5C12.5899 15.5 15.5 12.5899 15.5 9C15.5 5.41015 12.5899 2.5 9 2.5C5.41015 2.5 2.5 5.41015 2.5 9C2.5 12.5899 5.41015 15.5 9 15.5Z" stroke="currentColor" stroke-width="1.8" />
-            <path d="M14 14L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75" />
+            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
           </svg>
           <input
             type="text"
             id="search-input"
             class="search-input"
-            placeholder="Search area name, city, or hazard..."
+            placeholder="Search area or city..."
             aria-label="Search by area name or city"
             autocomplete="off"
             aria-controls="search-results"
@@ -75,151 +170,317 @@
         <ul id="search-results" class="search-results" role="listbox" hidden></ul>
       </div>
 
-      <!-- Navbar Actions -->
-      <div class="nav-actions">
-        <button type="button" id="locate-btn" class="btn btn-locate" aria-label="Use my location">
+      <!-- Primary Vertical Navigation -->
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Workspace sections">
+        <button type="button" class="nav-item is-active" data-nav="map" id="nav-map" title="Map Overview">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.8" />
-            <circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.7" />
-            <path d="M10 1.5V3.5M10 16.5V18.5M1.5 10H3.5M16.5 10H18.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+            <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
           </svg>
-          <span id="locate-label">Use My Location</span>
+          <span class="sidebar-label" id="nav-label-map">Map Overview</span>
         </button>
 
+        <button type="button" class="nav-item" data-nav="reports" id="nav-reports" title="Risk Reports">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4.5 16V10M10 16V4M15.5 16V7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span class="sidebar-label" id="nav-label-reports">Risk Reports</span>
+          <span class="nav-count sidebar-label" id="nav-count-reports">10</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="timeline" id="nav-timeline" title="Timeline">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.8" stroke="currentColor" stroke-width="1.6" />
+            <path d="M10 6.2V10L12.6 11.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="sidebar-label" id="nav-label-timeline">Timeline</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="library" id="nav-library" title="Warnings Library">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 3.5H12.5L15.5 6.5V16.5H5V3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M12 3.5V7H15.5M7.5 10.5H13M7.5 13.5H11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span class="sidebar-label" id="nav-label-library">Warnings Library</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="saved" id="nav-saved" title="Saved / Bookmarks">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 3.5H14.5V16.5L10 13.2L5.5 16.5V3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          </svg>
+          <span class="sidebar-label" id="nav-label-saved">Saved / Bookmarks</span>
+          <span class="nav-count sidebar-label" id="nav-count-saved">0</span>
+        </button>
+      </nav>
+
+      <!-- Bottom Pinned Utility Section -->
+      <div class="sidebar-footer">
         <button
           type="button"
-          id="lang-toggle"
-          class="lang-toggle"
-          aria-label="Toggle language preview between English and Tamil"
-          aria-pressed="false"
-          title="Language toggle preview (demo records are in English)"
+          id="sidebar-legend-btn"
+          class="nav-item nav-item-subtle"
+          title="Toggle color legend"
         >
-          <span class="lang-option is-active" data-lang="en">EN</span>
-          <span class="lang-divider" aria-hidden="true">|</span>
-          <span class="lang-option" data-lang="ta">தமிழ்</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main id="top" class="page-shell">
-    <!-- Inline Geolocation Feedback Banner -->
-    <div id="location-banner" class="location-banner" role="status" aria-live="polite" hidden>
-      <div class="location-banner-content">
-        <span class="location-banner-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="none">
-            <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-            <path d="M10 6.5V10.5M10 13.2H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.8" stroke="currentColor" stroke-width="1.6" />
+            <path d="M10 9V13.2M10 6.8H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
-        </span>
-        <p id="location-banner-text" class="location-banner-text"></p>
-      </div>
-      <button type="button" id="location-banner-close" class="location-banner-close" aria-label="Dismiss location message">&times;</button>
-    </div>
+          <span class="sidebar-label" id="nav-label-legend">Legend &amp; Info</span>
+        </button>
 
-    <!-- Compact Hero Banner -->
-    <section class="hero" id="hero-section" aria-label="Overview and live statistics">
-      <div class="hero-copy">
-        <div class="hero-badge">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          <span id="hero-badge-text">HISTORICAL HAZARD &amp; MEMORY ARCHIVE • DEMO DATA</span>
-        </div>
-        <h1 class="hero-title" id="hero-title">
-          Before You Build or Settle, <span class="highlight">Remember What Was Here</span>
-        </h1>
-        <p class="hero-subtitle" id="hero-subtitle">
-          Explore illustrative historical floodplains, vanished lakes, riverbeds, open wells, legacy waste sites, and landslide zones across Tamil Nadu.
-        </p>
-      </div>
-
-      <div class="stats-grid" aria-live="polite">
-        <article class="stat-card">
-          <div class="stat-label-row">
-            <span class="stat-icon stat-icon-amber" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none">
-                <path d="M3 5.5L7.5 3.5L12.5 5.5L17 3.5V14.5L12.5 16.5L7.5 14.5L3 16.5V5.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                <path d="M7.5 3.5V14.5M12.5 5.5V16.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.7" />
-              </svg>
-            </span>
-            <span class="stat-label" id="stat-label-mapped">Mapped Zones</span>
-          </div>
-          <div class="stat-value" id="stat-mapped">10</div>
-          <div class="stat-meta" id="stat-mapped-meta">Across Tamil Nadu (Demo)</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label-row">
-            <span class="stat-icon stat-icon-red" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none">
-                <path d="M10 3L18 16.5H2L10 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                <path d="M10 8V12M10 14.2H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              </svg>
-            </span>
-            <span class="stat-label" id="stat-label-warnings">Historical Warnings</span>
-          </div>
-          <div class="stat-value stat-value-danger" id="stat-warnings">8</div>
-          <div class="stat-meta" id="stat-warnings-meta">5 high-risk alerts</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label-row">
-            <span class="stat-icon stat-icon-green" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none">
-                <path d="M4 13.5C4 11.5 6.5 10.5 10 10.5C13.5 10.5 16 11.5 16 13.5V15.5H4V13.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                <circle cx="10" cy="6.5" r="2.75" stroke="currentColor" stroke-width="1.6" />
-              </svg>
-            </span>
-            <span class="stat-label" id="stat-label-reports">Community Reports</span>
-          </div>
-          <div class="stat-value" id="stat-reports">343</div>
-          <div class="stat-meta" id="stat-reports-meta">Illustrative demo tally</div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Main 65/35 Split Workspace -->
-    <section class="workspace" id="workspace-section" aria-label="Interactive hazard map and area risk report">
-      <!-- Left Column (65%): Filter Chips + Leaflet Map -->
-      <div class="map-column">
-        <div class="filter-bar">
-          <div class="chip-group" id="category-chips" role="group" aria-label="Filter hazards by category">
-            <!-- Dynamically populated by app.js -->
-          </div>
-          <button type="button" id="reset-view-btn" class="btn btn-ghost btn-sm" title="Reset map view and filters">
-            <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M3 9A6 6 0 1 1 4.76 13.24M3 9V5M3 9H7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span id="reset-label">Reset View</span>
+        <div class="sidebar-lang-row">
+          <button
+            type="button"
+            id="lang-toggle"
+            class="lang-toggle"
+            aria-label="Switch language between English and Tamil"
+            aria-pressed="false"
+            title="Switch language between English and Tamil"
+          >
+            <span class="lang-option is-active" data-lang="en">EN</span>
+            <span class="lang-option" data-lang="ta">தமிழ்</span>
           </button>
         </div>
 
-        <div class="map-card" id="map-card" data-era="2026">
+        <div class="sidebar-archive-note">
+          <span class="archive-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M10 2.5L16.5 5.2V9.8C16.5 13.7 13.7 16.6 10 17.8C6.3 16.6 3.5 13.7 3.5 9.8V5.2L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="archive-text sidebar-label">
+            <strong id="sidebar-archive-title">Demo Archive Data</strong>
+            <span id="sidebar-archive-sub">Illustrative records only</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Workspace Canvas -->
+    <main id="top" class="main-canvas">
+      <!-- Inline Geolocation Feedback Banner (appears only when triggered) -->
+      <div id="location-banner" class="location-banner" role="status" aria-live="polite" hidden>
+        <div class="location-banner-content">
+          <span class="location-banner-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none">
+              <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
+              <path d="M10 6.5V10.5M10 13.2H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <p id="location-banner-text" class="location-banner-text"></p>
+        </div>
+        <button type="button" id="location-banner-close" class="location-banner-close" aria-label="Dismiss location message">&times;</button>
+      </div>
+
+      <!-- Full-Bleed Minimalist Map Stage -->
+      <section class="map-stage" id="workspace-section" aria-label="Interactive hazard map and area risk report">
+        <div class="map-card" id="map-card" data-era="2026" data-basemap="light">
           <div id="map" class="map-container" aria-label="Interactive map of Tamil Nadu historical hazard demo zones"></div>
 
-          <!-- Active Era Overlay Badge -->
+          <!-- Subtle Top-Left Era Overlay Badge -->
           <div id="map-era-badge" class="map-era-badge" aria-live="polite">
             <span class="era-badge-year" id="era-badge-year">2026</span>
             <span class="era-badge-label" id="era-badge-label">Current Risk View</span>
           </div>
 
-          <!-- Map Coordinate Picker Banner (shown only during Pick on Map mode) -->
-          <div id="map-pick-banner" class="map-pick-banner" role="status" aria-live="polite" hidden>
-            <span id="map-pick-text">Click anywhere on the map to place coordinates</span>
-            <button type="button" id="map-pick-cancel" class="pill-action">Cancel</button>
-          </div>
-
-          <!-- Active filter pill overlay -->
+          <!-- Active Filter Pill Overlay -->
           <div id="map-filter-status" class="map-status-pill" hidden>
             <span id="map-status-text"></span>
             <button type="button" id="clear-filters-btn" class="pill-action">Clear</button>
           </div>
 
+          <!-- Pick-on-Map Coordinate Banner -->
+          <div id="map-pick-banner" class="map-pick-banner" role="status" aria-live="polite" hidden>
+            <span id="map-pick-text">Click anywhere on the map to place your warning pin</span>
+            <button type="button" id="map-pick-cancel" class="pill-action">Cancel</button>
+          </div>
+
+          <!-- Floating Top-Right Dark Charcoal Icon Toolbar -->
+          <div class="map-toolbar" id="map-toolbar" role="toolbar" aria-label="Map tools">
+            <button
+              type="button"
+              id="toolbar-layers-btn"
+              class="toolbar-btn"
+              data-tooltip="Switch map style"
+              aria-label="Switch between Minimal Light and Detailed OSM map"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 3.2L17 6.8L10 10.4L3 6.8L10 3.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M3 10.3L10 13.9L17 10.3M3 13.6L10 17.2L17 13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="toolbar-filter-btn"
+              class="toolbar-btn"
+              data-tooltip="Filter categories"
+              aria-label="Open category filters"
+              aria-expanded="false"
+              aria-controls="filter-popover"
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M3.5 5H16.5L11.5 10.8V15.5L8.5 14V10.8L3.5 5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              </svg>
+              <span class="toolbar-active-dot" id="toolbar-filter-dot" hidden></span>
+            </button>
+
+            <button
+              type="button"
+              id="locate-btn"
+              class="toolbar-btn"
+              data-tooltip="Use my location"
+              aria-label="Use my current location"
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="10" cy="10" r="6.2" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.75" />
+                <path d="M10 1.8V3.6M10 16.4V18.2M1.8 10H3.6M16.4 10H18.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="toolbar-legend-btn"
+              class="toolbar-btn is-active"
+              data-tooltip="Toggle legend"
+              aria-label="Toggle color legend"
+              aria-expanded="true"
+              aria-controls="map-legend"
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.6" />
+                <path d="M10 2.5V4.2M10 15.8V17.5M2.5 10H4.2M15.8 10H17.5M4.7 4.7L5.9 5.9M14.1 14.1L15.3 15.3M15.3 4.7L14.1 5.9M5.9 14.1L4.7 15.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Floating Category Filter Popover (opened from dark toolbar) -->
+          <div id="filter-popover" class="filter-popover" role="dialog" aria-label="Category filters" hidden>
+            <div class="popover-head">
+              <span id="filter-popover-title">Filter Hazards</span>
+              <button type="button" id="reset-view-btn" class="popover-reset">
+                <span id="reset-label">Reset</span>
+              </button>
+            </div>
+            <div class="chip-group" id="category-chips" role="group" aria-label="Filter hazards by category">
+              <!-- Dynamically populated by app.js -->
+            </div>
+            <div class="popover-basemap-row">
+              <span class="popover-sublabel" id="basemap-row-label">Map Layer:</span>
+              <span class="popover-basemap-pill" id="basemap-status-text">Minimal Light</span>
+            </div>
+          </div>
+
+          <!-- Compact Floating Color Legend Card (bottom-left inside map) -->
+          <div class="map-legend-bar" id="map-legend" aria-label="Marker risk level legend">
+            <span class="legend-item">
+              <span class="legend-dot dot-high" aria-hidden="true"></span>
+              <span id="legend-high">High Risk</span>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-medium" aria-hidden="true"></span>
+              <span id="legend-medium">Medium Risk</span>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-low" aria-hidden="true"></span>
+              <span id="legend-low">Safe / Verified</span>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-pending" aria-hidden="true">P</span>
+              <span id="legend-pending">Pending Report</span>
+            </span>
+          </div>
+
+          <!-- Floating White "Area Risk Report Panel" (opens when a pin or Reports nav is clicked) -->
+          <aside class="report-panel" id="report-panel" aria-label="Area Risk Report Panel" hidden>
+            <div class="report-header">
+              <div class="report-header-title">
+                <span class="report-header-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M10 2.5L16.5 5.2V9.8C16.5 13.7 13.7 16.6 10 17.8C6.3 16.6 3.5 13.7 3.5 9.8V5.2L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                    <path d="M10 6.8V10.5M10 13H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <h2 id="panel-heading">Area Risk Report</h2>
+              </div>
+              <div class="report-header-right">
+                <span class="demo-chip" id="panel-status-chip">Demo Archive</span>
+                <button type="button" id="report-panel-close" class="panel-close-btn" aria-label="Close report panel">&times;</button>
+              </div>
+            </div>
+            <div class="report-body" id="report-body">
+              <!-- Populated dynamically by app.js -->
+            </div>
+          </aside>
+
+          <!-- Floating Bottom Centered "Then vs Now" Timeline Pill Bar -->
+          <section class="timeline-card" id="timeline-card" aria-label="Then vs Now Historical Timeline">
+            <div class="timeline-pill-row">
+              <div class="timeline-label-group">
+                <span class="timeline-kicker" id="timeline-kicker">THEN VS NOW</span>
+                <div class="timeline-metrics" aria-live="polite">
+                  <span class="timeline-metric">
+                    <span class="metric-dot dot-water" aria-hidden="true"></span>
+                    <span class="metric-value" id="era-water-count">2</span>
+                    <span class="metric-label" id="era-water-label">Natural</span>
+                  </span>
+                  <span class="timeline-metric">
+                    <span class="metric-dot dot-high" aria-hidden="true"></span>
+                    <span class="metric-value" id="era-risk-count">8</span>
+                    <span class="metric-label" id="era-risk-label">Risk</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="timeline-controls">
+                <label for="era-slider" class="sr-only" id="era-slider-label">Select historical era: 1960, 1990, or 2026</label>
+                <input
+                  type="range"
+                  id="era-slider"
+                  class="era-slider"
+                  min="0"
+                  max="2"
+                  step="1"
+                  value="2"
+                  aria-valuemin="1960"
+                  aria-valuemax="2026"
+                  aria-valuenow="2026"
+                  aria-valuetext="2026"
+                />
+                <div class="era-ticks" id="era-ticks" role="group" aria-label="Jump to era">
+                  <button type="button" class="era-tick" data-era-index="0">
+                    <span class="era-tick-year">1960</span>
+                  </button>
+                  <button type="button" class="era-tick" data-era-index="1">
+                    <span class="era-tick-year">1990</span>
+                  </button>
+                  <button type="button" class="era-tick is-active" data-era-index="2">
+                    <span class="era-tick-year">2026</span>
+                  </button>
+                </div>
+              </div>
+
+              <span class="timeline-delta" id="era-compare-pill">1960: 6 natural • 2 risk</span>
+            </div>
+
+            <div class="timeline-note" id="timeline-note" aria-live="polite">
+              <span class="timeline-note-tag" id="timeline-note-tag">2026</span>
+              <p class="timeline-note-text" id="timeline-note-text">
+                Illustrative demo snapshot across Tamil Nadu: 2 natural/buffered sites remain intact while 8 spots show active hazard risk.
+              </p>
+            </div>
+          </section>
+
           <!-- Empty State Overlay -->
           <div id="map-empty-overlay" class="map-overlay" hidden>
             <div class="map-overlay-card">
-              <h3 id="empty-title">No matching zones found</h3>
+              <h3 id="empty-title">No matching warnings found</h3>
               <p id="empty-desc">Try clearing your search or selecting the "All" category chip.</p>
-              <button type="button" id="empty-reset-btn" class="btn btn-amber">Show All 10 Demo Zones</button>
+              <button type="button" id="empty-reset-btn" class="btn btn-brand">Show All Warnings</button>
             </div>
           </div>
 
@@ -227,290 +488,228 @@
           <div id="map-error-overlay" class="map-overlay" hidden>
             <div class="map-overlay-card">
               <h3 id="error-title">Interactive Map Unavailable</h3>
-              <p id="error-desc">Leaflet.js or map tiles could not be loaded (check your internet connection). You can still browse all 10 demo risk entries in the right panel.</p>
+              <p id="error-desc">Leaflet.js or map tiles could not be loaded. Click Risk Reports in the sidebar to browse all warnings.</p>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Map Color Legend Bar (directly below the map, clear of pins on all screens) -->
-        <div class="map-legend-bar" id="map-legend" aria-label="Marker risk level legend">
-          <span class="legend-item">
-            <span class="legend-dot dot-high" aria-hidden="true"></span>
-            <span id="legend-high">High Risk</span>
-          </span>
-          <span class="legend-item">
-            <span class="legend-dot dot-medium" aria-hidden="true"></span>
-            <span id="legend-medium">Medium Risk</span>
-          </span>
-          <span class="legend-item">
-            <span class="legend-dot dot-low" aria-hidden="true"></span>
-            <span id="legend-low">Safe / Verified</span>
-          </span>
-          <span class="legend-item">
-            <span class="legend-dot dot-pending" aria-hidden="true">P</span>
-            <span id="legend-pending">Pending Community Report</span>
-          </span>
-        </div>
-
-        <!-- "Then vs Now" Timeline Slider (1960 -> 1990 -> 2026) -->
-        <section class="timeline-card" id="timeline-card" aria-label="Then vs Now Historical Timeline">
-          <div class="timeline-top">
-            <div class="timeline-title-wrap">
-              <span class="timeline-kicker" id="timeline-kicker">THEN VS NOW</span>
-              <h3 class="timeline-heading" id="timeline-heading">Historical Landscape Timeline</h3>
-            </div>
-            <div class="timeline-metrics" aria-live="polite">
-              <div class="timeline-metric metric-water">
-                <span class="metric-dot dot-water" aria-hidden="true"></span>
-                <span class="metric-value" id="era-water-count">2</span>
-                <span class="metric-label" id="era-water-label">Waterbodies / Natural</span>
-              </div>
-              <div class="timeline-metric metric-risk">
-                <span class="metric-dot dot-high" aria-hidden="true"></span>
-                <span class="metric-value" id="era-risk-count">8</span>
-                <span class="metric-label" id="era-risk-label">Active Risk Spots</span>
-              </div>
-              <span class="timeline-delta" id="era-compare-pill">vs 2026 today</span>
-            </div>
-          </div>
-
-          <div class="timeline-slider-wrap">
-            <label for="era-slider" class="sr-only" id="era-slider-label">Select historical era: 1960, 1990, or 2026</label>
-            <input
-              type="range"
-              id="era-slider"
-              class="era-slider"
-              min="0"
-              max="2"
-              step="1"
-              value="2"
-              aria-valuemin="1960"
-              aria-valuemax="2026"
-              aria-valuenow="2026"
-              aria-valuetext="2026"
-            />
-            <div class="era-ticks" id="era-ticks" role="group" aria-label="Jump to era">
-              <button type="button" class="era-tick" data-era-index="0">
-                <span class="era-tick-year">1960</span>
-                <span class="era-tick-sub" id="era-sub-1960">Archival</span>
-              </button>
-              <button type="button" class="era-tick" data-era-index="1">
-                <span class="era-tick-year">1990</span>
-                <span class="era-tick-sub" id="era-sub-1990">Expansion</span>
-              </button>
-              <button type="button" class="era-tick is-active" data-era-index="2">
-                <span class="era-tick-year">2026</span>
-                <span class="era-tick-sub" id="era-sub-2026">Today</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="timeline-note" id="timeline-note" aria-live="polite">
-            <span class="timeline-note-tag" id="timeline-note-tag">2026</span>
-            <p class="timeline-note-text" id="timeline-note-text">
-              Illustrative demo snapshot across Tamil Nadu: only 2 natural/buffered sites remain intact while 8 spots show active hazard risk. Click any pin to read its era note.
+      <!-- Lower Light-Mode Content Sections -->
+      <div class="content-container">
+        <!-- Compact Clean Hero & 3 Live Stat Cards -->
+        <section class="hero" id="hero-section" aria-label="Overview and live statistics">
+          <div class="hero-copy">
+            <span class="section-kicker" id="hero-badge-text">HISTORICAL HAZARD &amp; MEMORY ARCHIVE • DEMO DATA</span>
+            <h1 class="hero-title" id="hero-title">
+              Before You Build or Settle, <span class="highlight">Remember What Was Here</span>
+            </h1>
+            <p class="hero-subtitle" id="hero-subtitle">
+              Explore illustrative historical floodplains, vanished lakes, riverbeds, open wells, legacy waste sites, and landslide zones across Tamil Nadu.
             </p>
+          </div>
+
+          <div class="stats-grid" aria-live="polite">
+            <article class="stat-card">
+              <div class="stat-label" id="stat-label-mapped">Mapped Zones</div>
+              <div class="stat-value" id="stat-mapped">10</div>
+              <div class="stat-meta" id="stat-mapped-meta">Across Tamil Nadu (Demo)</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-label" id="stat-label-warnings">Historical Warnings</div>
+              <div class="stat-value stat-value-danger" id="stat-warnings">8</div>
+              <div class="stat-meta" id="stat-warnings-meta">5 high-risk alerts</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-label" id="stat-label-reports">Community Reports</div>
+              <div class="stat-value" id="stat-reports">343</div>
+              <div class="stat-meta" id="stat-reports-meta">Illustrative demo tally</div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Community Submission: "Report a Past Danger" -->
+        <section class="panel-section" id="report-danger-section" aria-labelledby="report-form-heading">
+          <div class="section-header-row">
+            <div>
+              <span class="section-kicker" id="report-form-kicker">COMMUNITY ARCHIVE</span>
+              <h2 class="section-title" id="report-form-heading">Report a Past Danger</h2>
+              <p class="section-desc" id="report-form-desc">
+                Help preserve local memory by logging a forgotten flood spot, vanished lake, open well, waste site, or landslide. Entries are saved locally in your browser as <strong>Pending Verification</strong>.
+              </p>
+            </div>
+            <span class="pending-pill" id="report-form-badge">Pending Verification</span>
+          </div>
+
+          <div class="report-form-grid">
+            <form id="danger-report-form" class="danger-form" novalidate>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="report-title-input" id="lbl-report-title">Hazard Title</label>
+                  <input
+                    type="text"
+                    id="report-title-input"
+                    class="form-control"
+                    placeholder="e.g., Old Tank Bund Sinkhole"
+                    maxlength="120"
+                    required
+                  />
+                </div>
+
+                <div class="form-field">
+                  <label for="report-city-input" id="lbl-report-city">City / Area</label>
+                  <input
+                    type="text"
+                    id="report-city-input"
+                    class="form-control"
+                    placeholder="e.g., Salem"
+                    maxlength="60"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="report-category-input" id="lbl-report-category">Category</label>
+                  <select id="report-category-input" class="form-control" required>
+                    <option value="Flood">Flood</option>
+                    <option value="Dried Lake">Dried Lake</option>
+                    <option value="Open Well">Open Well</option>
+                    <option value="Industrial Waste">Industrial Waste</option>
+                    <option value="Landslide">Landslide</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="report-year-input" id="lbl-report-year">Approximate Year</label>
+                  <input
+                    type="number"
+                    id="report-year-input"
+                    class="form-control"
+                    placeholder="e.g., 1988"
+                    min="1800"
+                    max="2026"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <div class="coord-label-row">
+                  <span class="field-group-label" id="lbl-report-coords">Location Coordinates</span>
+                  <button type="button" id="pick-on-map-btn" class="btn btn-sm btn-outline-accent">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M10 2.5C6.7 2.5 4 5.2 4 8.5C4 12.8 10 18 10 18C10 18 16 12.8 16 8.5C16 5.2 13.3 2.5 10 2.5Z" stroke="currentColor" stroke-width="1.6" />
+                      <circle cx="10" cy="8.5" r="2.2" fill="currentColor" />
+                    </svg>
+                    <span id="pick-on-map-label">Pick on Map</span>
+                  </button>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="report-lat-input" class="sub-label" id="lbl-report-lat">Latitude</label>
+                    <input
+                      type="number"
+                      id="report-lat-input"
+                      class="form-control"
+                      step="any"
+                      min="-90"
+                      max="90"
+                      placeholder="e.g., 11.6643"
+                      required
+                    />
+                  </div>
+                  <div class="form-field">
+                    <label for="report-lng-input" class="sub-label" id="lbl-report-lng">Longitude</label>
+                    <input
+                      type="number"
+                      id="report-lng-input"
+                      class="form-control"
+                      step="any"
+                      min="-180"
+                      max="180"
+                      placeholder="e.g., 78.1460"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="report-summary-input" id="lbl-report-summary">Short Description</label>
+                <textarea
+                  id="report-summary-input"
+                  class="form-control form-textarea"
+                  rows="3"
+                  maxlength="420"
+                  placeholder="Describe what used to be here and why future residents should be cautious..."
+                  required
+                ></textarea>
+              </div>
+
+              <p id="report-form-error" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="report-submit-btn" class="btn btn-brand">Submit Warning</button>
+                <button type="reset" id="report-reset-btn" class="btn btn-ghost">Clear Form</button>
+              </div>
+            </form>
+
+            <aside class="submitted-drawer" id="submitted-drawer" aria-label="Your locally saved reports">
+              <div class="submitted-header">
+                <h3 id="submitted-heading">Your Saved Reports</h3>
+                <span class="nav-count" id="submitted-count">0</span>
+              </div>
+              <p class="submitted-hint" id="submitted-hint">
+                Submissions appear immediately on the map with a Pending Verification badge and are stored only in this browser's localStorage.
+              </p>
+              <div id="submitted-list" class="submitted-list">
+                <!-- Dynamically populated by app.js -->
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- Global Context: "Forgotten Warnings Library" -->
+        <section class="panel-section" id="warnings-library-section" aria-labelledby="library-heading">
+          <div class="section-header-row">
+            <div>
+              <span class="section-kicker" id="library-kicker">GLOBAL MEMORY</span>
+              <h2 class="section-title" id="library-heading">Forgotten Warnings Library</h2>
+              <p class="section-desc" id="library-desc">
+                Across centuries and continents, communities carved stone, moved boulders, and designed monuments to warn future generations. Yet memory still fades when urgency disappears.
+              </p>
+            </div>
+          </div>
+
+          <div class="library-grid" id="library-grid">
+            <!-- Dynamically populated by app.js -->
           </div>
         </section>
       </div>
 
-      <!-- Right Column (35%): Area Risk Report Panel -->
-      <aside class="report-panel" id="report-panel" aria-label="Area Risk Report Panel">
-        <div class="report-header">
-          <div class="report-header-title">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 2.5L16.5 5.2V9.8C16.5 13.7 13.7 16.6 10 17.8C6.3 16.6 3.5 13.7 3.5 9.8V5.2L10 2.5Z" stroke="#f59e0b" stroke-width="1.6" stroke-linejoin="round" fill="rgba(245, 158, 11, 0.12)" />
-              <path d="M10 6.8V10.5M10 13H10.01" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-            <h2 id="panel-heading">Area Risk Report</h2>
-          </div>
-          <span class="demo-chip" id="panel-status-chip">Demo Archive</span>
-        </div>
-
-        <div class="report-body" id="report-body">
-          <!-- Populated dynamically by app.js -->
-        </div>
-      </aside>
-    </section>
-
-    <!-- Community Submission: "Report a Past Danger" -->
-    <section class="panel-section" id="report-danger-section" aria-labelledby="report-form-heading">
-      <div class="section-header-row">
-        <div>
-          <span class="section-kicker" id="report-form-kicker">COMMUNITY ARCHIVE</span>
-          <h2 class="section-title" id="report-form-heading">Report a Past Danger</h2>
-          <p class="section-desc" id="report-form-desc">
-            Help preserve local memory by logging a forgotten flood spot, vanished lake, open well, waste site, or landslide. Entries are saved locally in your browser as <strong>Pending Verification</strong>.
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="footer-inner">
+          <p class="footer-disclaimer" id="footer-disclaimer">
+            <strong>Demo Data Notice:</strong> All demo entries, locations, historical summaries, timeline notes, risk scores, and tally counts displayed in NinaivuMap are illustrative demo data created for prototype demonstration only. User-submitted reports are saved only in local browser storage as Pending Verification. Nothing here is official government or construction advice.
+          </p>
+          <p class="footer-meta" id="footer-meta">
+            NinaivuMap &bull; Civic Memory Prototype &bull; Map data &copy;
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> &amp;
+            <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>
           </p>
         </div>
-        <span class="pending-pill" id="report-form-badge">Pending Verification</span>
-      </div>
-
-      <div class="report-form-grid">
-        <form id="danger-report-form" class="danger-form" novalidate>
-          <div class="form-row-2">
-            <div class="form-field">
-              <label for="report-title-input" id="lbl-report-title">Hazard Title</label>
-              <input
-                type="text"
-                id="report-title-input"
-                class="form-control"
-                placeholder="e.g., Old Tank Bund Sinkhole"
-                maxlength="120"
-                required
-              />
-            </div>
-
-            <div class="form-field">
-              <label for="report-city-input" id="lbl-report-city">City / Area</label>
-              <input
-                type="text"
-                id="report-city-input"
-                class="form-control"
-                placeholder="e.g., Salem"
-                maxlength="60"
-                required
-              />
-            </div>
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-field">
-              <label for="report-category-input" id="lbl-report-category">Category</label>
-              <select id="report-category-input" class="form-control" required>
-                <option value="Flood">Flood</option>
-                <option value="Dried Lake">Dried Lake</option>
-                <option value="Open Well">Open Well</option>
-                <option value="Industrial Waste">Industrial Waste</option>
-                <option value="Landslide">Landslide</option>
-              </select>
-            </div>
-
-            <div class="form-field">
-              <label for="report-year-input" id="lbl-report-year">Approximate Year</label>
-              <input
-                type="number"
-                id="report-year-input"
-                class="form-control"
-                placeholder="e.g., 1988"
-                min="1800"
-                max="2026"
-                required
-              />
-            </div>
-          </div>
-
-          <div class="form-field">
-            <div class="coord-label-row">
-              <span class="field-group-label" id="lbl-report-coords">Location Coordinates</span>
-              <button type="button" id="pick-on-map-btn" class="btn btn-sm btn-locate">
-                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M10 2.5C6.7 2.5 4 5.2 4 8.5C4 12.8 10 18 10 18C10 18 16 12.8 16 8.5C16 5.2 13.3 2.5 10 2.5Z" stroke="currentColor" stroke-width="1.6" />
-                  <circle cx="10" cy="8.5" r="2.2" fill="currentColor" />
-                </svg>
-                <span id="pick-on-map-label">Pick on Map</span>
-              </button>
-            </div>
-            <div class="form-row-2">
-              <div class="form-field">
-                <label for="report-lat-input" class="sub-label" id="lbl-report-lat">Latitude</label>
-                <input
-                  type="number"
-                  id="report-lat-input"
-                  class="form-control"
-                  step="any"
-                  min="-90"
-                  max="90"
-                  placeholder="e.g., 11.6643"
-                  required
-                />
-              </div>
-              <div class="form-field">
-                <label for="report-lng-input" class="sub-label" id="lbl-report-lng">Longitude</label>
-                <input
-                  type="number"
-                  id="report-lng-input"
-                  class="form-control"
-                  step="any"
-                  min="-180"
-                  max="180"
-                  placeholder="e.g., 78.1460"
-                  required
-                />
-              </div>
-            </div>
-          </div>
-
-          <div class="form-field">
-            <label for="report-summary-input" id="lbl-report-summary">Short Description</label>
-            <textarea
-              id="report-summary-input"
-              class="form-control form-textarea"
-              rows="3"
-              maxlength="420"
-              placeholder="Describe what used to be here and why future residents should be cautious..."
-              required
-            ></textarea>
-          </div>
-
-          <p id="report-form-error" class="form-error" role="alert" hidden></p>
-
-          <div class="form-actions">
-            <button type="submit" id="report-submit-btn" class="btn btn-amber">Submit Warning</button>
-            <button type="reset" id="report-reset-btn" class="btn btn-ghost">Clear Form</button>
-          </div>
-        </form>
-
-        <aside class="submitted-drawer" id="submitted-drawer" aria-label="Your locally saved reports">
-          <div class="submitted-header">
-            <h3 id="submitted-heading">Your Saved Reports</h3>
-            <span class="chip-count" id="submitted-count">0</span>
-          </div>
-          <p class="submitted-hint" id="submitted-hint">
-            Submissions appear immediately on the map with a Pending Verification badge and are stored only in this browser's localStorage.
-          </p>
-          <div id="submitted-list" class="submitted-list">
-            <!-- Dynamically populated by app.js -->
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- Global Context: "Forgotten Warnings Library" -->
-    <section class="panel-section" id="warnings-library-section" aria-labelledby="library-heading">
-      <div class="section-header-row">
-        <div>
-          <span class="section-kicker" id="library-kicker">GLOBAL MEMORY</span>
-          <h2 class="section-title" id="library-heading">Forgotten Warnings Library</h2>
-          <p class="section-desc" id="library-desc">
-            Across centuries and continents, communities carved stone, moved boulders, and designed monuments to warn future generations. Yet memory still fades when urgency disappears.
-          </p>
-        </div>
-      </div>
-
-      <div class="library-grid" id="library-grid">
-        <!-- Populated and translated dynamically by app.js -->
-      </div>
-    </section>
-  </main>
+      </footer>
+    </main>
+  </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="footer-inner">
-      <p class="footer-disclaimer" id="footer-disclaimer">
-        <strong>Demo Data Notice:</strong> All entries, locations, historical summaries, risk scores, and report counts displayed in <strong>NinaivuMap</strong> are illustrative demo data created for prototype demonstration only. They are not official government records, environmental assessments, or legal/construction advice.
-      </p>
-      <p class="footer-meta" id="footer-meta">
-        NinaivuMap &bull; Civic Memory Prototype &bull; Map data &copy;
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors
-      </p>
-    </div>
-  </footer>
-
-  <!-- Data first (no fetch/CORS required), then Leaflet CDN, then App Logic -->
+  <!-- Scripts: data.js first (zero CORS), then Leaflet CDN, then app.js -->
   <script src="data.js"></script>
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

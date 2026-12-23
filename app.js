@@ -1,6 +1,6 @@
 /* ============================================================================
-   NinaivuMap — Application Logic
-   Vanilla JS + Leaflet.js + EN/தமிழ் + Timeline + Speech + Reports + Library
+   NinaivuMap — Application Logic (Light Minimalist Map Dashboard)
+   Vanilla JS + Leaflet.js + CartoDB Positron / OSM + EN/தமிழ் + Timeline + Speech
    ============================================================================ */
 
 (function () {
@@ -25,15 +25,37 @@
   const ERAS = [1960, 1990, 2026];
 
   const RISK_COLORS = {
-    high: "#ef4444",
-    medium: "#eab308",
-    low: "#10b981"
+    high: { solid: "#EF4444", halo: "rgba(239, 68, 68, 0.24)" },
+    medium: { solid: "#F59E0B", halo: "rgba(245, 158, 11, 0.24)" },
+    low: { solid: "#10B981", halo: "rgba(16, 185, 129, 0.24)" },
+    pending: { solid: "#6366F1", halo: "rgba(99, 102, 241, 0.22)" }
+  };
+
+  const BASEMAPS = {
+    light: {
+      url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      options: {
+        maxZoom: 20,
+        subdomains: "abcd",
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      }
+    },
+    osm: {
+      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      options: {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }
+    }
   };
 
   const DEFAULT_CENTER = [10.85, 78.55];
   const DEFAULT_ZOOM = 7;
   const LANG_STORAGE_KEY = "ninaivumap_lang";
   const USER_REPORTS_KEY = "ninaivumap_user_reports";
+  const BOOKMARKS_KEY = "ninaivumap_bookmarks";
 
   // Global Forgotten Warnings Library (EN + natural Tamil)
   const LIBRARY_CARDS = [
@@ -120,19 +142,44 @@
     }
   ];
 
-  // Complete EN | தமிழ் UI dictionary
+  // Complete EN | தமிழ் dictionary
   const I18N = {
     en: {
       pageTitle: "NinaivuMap — Historical Hazard & Memory Map (DEMO)",
       brandAria: "NinaivuMap Home — Reset map view",
-      brandSub: "நினைவு • Memory Map",
+      brandBadge: "Demo",
+      zoneCountSub: (n) => `${n} mapped ${n === 1 ? "zone" : "zones"}`,
+      sidebarReport: "Report Danger",
+      sidebarCollapse: "Collapse sidebar",
+      sidebarExpand: "Expand sidebar",
+      mobileMenuOpenAria: "Open navigation menu",
+      mobileMenuCloseAria: "Close navigation menu",
+      mobileSearchAria: "Search areas",
+      navMap: "Map Overview",
+      navReports: "Risk Reports",
+      navTimeline: "Timeline",
+      navLibrary: "Warnings Library",
+      navSaved: "Saved / Bookmarks",
+      navLegend: "Legend & Info",
+      sidebarArchiveTitle: "Demo Archive Data",
+      sidebarArchiveSub: "Illustrative records only",
+      searchToggleTitle: "Search area or city",
       searchLabel: "Search area name, city, or hazard",
-      searchPlaceholder: "Search area name, city, or hazard...",
+      searchPlaceholder: "Search area or city...",
       searchClearAria: "Clear search",
       searchNoMatch: "No matching area or city in the archive.",
       locate: "Use My Location",
       locateAria: "Use my current location",
       locating: "Locating...",
+      toolbarLayersTip: "Switch map layer",
+      toolbarFilterTip: "Filter categories",
+      toolbarLocateTip: "Use my location",
+      toolbarLegendTip: "Toggle legend",
+      toolbarAria: "Map tools",
+      filterPopoverTitle: "Filter Hazards",
+      basemapRowLabel: "Map Layer:",
+      basemapLight: "Minimal Light",
+      basemapOsm: "Detailed OSM",
       langToggleAria: "Switch language between English and Tamil",
       langToggleTitle: "Switch interface, forms, cards, and warnings between English and Tamil",
       heroBadge: "HISTORICAL HAZARD & MEMORY ARCHIVE • DEMO DATA",
@@ -157,7 +204,7 @@
           ? `Includes ${userCount} pending ${userCount === 1 ? "report" : "reports"}`
           : "Illustrative demo tally",
       filterGroupAria: "Filter hazards by category",
-      resetView: "Reset View",
+      resetView: "Reset",
       resetViewTitle: "Reset map view and filters",
       clear: "Clear",
       mapAria: "Interactive map of Tamil Nadu historical hazard demo zones",
@@ -167,21 +214,20 @@
       legendHigh: "High Risk",
       legendMedium: "Medium Risk",
       legendLow: "Safe / Verified",
-      legendPending: "Pending Community Report",
+      legendPending: "Pending Report",
       filterStatusText: (shown, total, parts) =>
         `Showing ${shown} of ${total} (${parts.join(" • ")})`,
       timelineAria: "Then vs Now Historical Timeline",
       timelineKicker: "THEN VS NOW",
-      timelineHeading: "Historical Landscape Timeline",
       timelineSliderLabel: "Select historical era: 1960, 1990, or 2026",
-      eraWaterLabel: "Waterbodies / Natural",
-      eraRiskLabel: "Active Risk Spots",
-      eraCompareToday: (wToday, rToday) => `Today (2026): ${wToday} natural • ${rToday} risk`,
-      eraCompareBaseline: (w1960, r1960) => `1960 baseline: ${w1960} natural • ${r1960} risk`,
+      eraWaterLabel: "Natural",
+      eraRiskLabel: "Risk",
+      eraCompareToday: (wToday, rToday) => `2026: ${wToday} natural • ${rToday} risk`,
+      eraCompareBaseline: (w1960, r1960) => `1960: ${w1960} natural • ${r1960} risk`,
       eraTicks: {
-        1960: "Archival",
-        1990: "Expansion",
-        2026: "Today"
+        1960: "1960",
+        1990: "1990",
+        2026: "2026"
       },
       eraBadges: {
         1960: "Archival Waterbody View",
@@ -189,24 +235,29 @@
         2026: "Current Risk View"
       },
       eraOverviewNotes: {
-        1960: "Illustrative 1960 baseline: intact sand dunes, wetlands, riverbeds, and marked farm wells kept most visible zones naturally buffered. Click any pin to read its 1960 note.",
-        1990: "Illustrative 1990 transition: road networks, land filling, and industrial expansion reduced natural buffers and increased active hazard exposure. Click any pin to compare.",
-        2026: "Illustrative 2026 snapshot: fewer natural buffers remain intact while urban settlement exposure has risen across visible zones. Slide left to compare with 1960."
+        1960: "1960 baseline: intact sand dunes, wetlands, riverbeds, and farm wells buffered most zones. Click any pin to read its 1960 note.",
+        1990: "1990 transition: road networks, land filling, and industry reduced natural buffers. Click any pin to compare.",
+        2026: "2026 snapshot: fewer natural buffers remain while urban exposure rose across visible zones. Slide left to compare with 1960."
       },
       eraTooltipWater: (year) => `Natural feature intact (${year})`,
       eraTooltipRisk: (year) => `Active risk spot (${year})`,
       eraTooltipCalm: (year) => `Low built exposure (${year})`,
       panelAria: "Area Risk Report Panel",
       panelHeading: "Area Risk Report",
+      panelCloseAria: "Close report panel",
       demoArchive: "Demo Archive",
       pendingVerification: "Pending Verification",
-      overviewTitle: "Click any pin on the map to inspect its history",
+      overviewTitle: "Select a circular marker to inspect its history",
       overviewText:
-        "Each colored pin marks an illustrative historical hazard zone (or a community-submitted warning pending verification). Pick a pin or card below to view its Risk Score, story, audio readout, and safety checklist.",
+        "Numbers inside pins show the Risk Score (1–10), and P marks Pending Community Reports. Click any card below to open details, audio readout, and safety tips.",
+      savedOverviewTitle: "Saved Bookmarks & Community Reports",
+      savedOverviewEmpty: "No saved bookmarks or submitted reports yet. Click the bookmark icon on any report or submit a past danger.",
       visibleListLabel: "Forgotten Warnings",
       backToList: "All Forgotten Warnings",
       prevZoneAria: "Previous visible warning",
       nextZoneAria: "Next visible warning",
+      bookmarkAddAria: "Save bookmark",
+      bookmarkRemoveAria: "Remove bookmark",
       riskScoreLabel: "Composite Risk Score",
       demoReportCount: (n) => `${n} ${n === 1 ? "report" : "reports"}`,
       storyHeading: "Historical Memory",
@@ -230,8 +281,7 @@
       emptyBtn: "Show All Warnings",
       errorTitle: "Interactive Map Unavailable",
       errorDesc:
-        "Leaflet.js or map tiles could not be loaded (check your internet connection). You can still browse Forgotten Warnings in the right panel.",
-      // Report a Past Danger Form
+        "Leaflet.js or map tiles could not be loaded. Click Risk Reports in the sidebar to browse all warnings.",
       reportFormKicker: "COMMUNITY ARCHIVE",
       reportFormHeading: "Report a Past Danger",
       reportFormDescLead:
@@ -268,6 +318,10 @@
       toastReportRemoved: "Removed saved report from map and localStorage.",
       toastPickStarted: "Map picker active — click any location on the map.",
       toastPickDone: (lat, lng) => `Coordinates selected: ${lat}, ${lng}`,
+      toastBookmarkAdded: "Added to Saved / Bookmarks.",
+      toastBookmarkRemoved: "Removed from Saved / Bookmarks.",
+      toastBasemapLight: "Switched to Minimal Light map (CartoDB Positron).",
+      toastBasemapOsm: "Switched to Detailed OpenStreetMap layer.",
       userDefaultChecklist: [
         "Confirm historical boundary records and older satellite imagery for this reported site.",
         "Consult neighboring long-time residents and local civic authorities for independent verification.",
@@ -277,17 +331,15 @@
         stage === "pre"
           ? `Community-submitted record references an event around ${year}; pre-event site conditions are unverified.`
           : `Community-submitted warning referencing ${year}. Pending independent field verification.`,
-      // Forgotten Warnings Library
       libraryKicker: "GLOBAL MEMORY",
       libraryHeading: "Forgotten Warnings Library",
       libraryDesc:
         "Across centuries and continents, communities carved stone, moved boulders, and designed monuments to warn future generations. Yet memory still fades when urgency disappears.",
-      // Footer & toasts
       footerDisclaimerLead: "Demo Data Notice:",
       footerDisclaimerBody:
         "All demo entries, locations, historical summaries, timeline notes, risk scores, and tally counts displayed in NinaivuMap are illustrative demo data created for prototype demonstration only. User-submitted reports are saved only in local browser storage as Pending Verification. Nothing here is official government or construction advice.",
       footerMetaPrefix: "NinaivuMap • Civic Memory Prototype • Map data © ",
-      footerMetaSuffix: " contributors",
+      footerMetaMid: " & ",
       userLocationTooltip: "Your Location",
       toastSwitchedEn: "Switched interface, timeline, report form, and all cards to English.",
       toastSpeechUnsupported: "Audio playback is not supported in this browser.",
@@ -299,7 +351,7 @@
         `Location found. Nearest warning: ${city} (${km} km away).`,
       toastGeoCentered: "Location centered on map.",
       toastGeoDenied:
-        "Location access denied. Please allow permission or search by city name.",
+        "Location access denied. Please allow permission in your browser or use the sidebar search.",
       toastGeoFailed:
         "Could not determine your location right now. Try searching by city name.",
       toastCopied: (text) => `Copied coordinates: ${text}`,
@@ -319,20 +371,45 @@
       riskLabels: {
         high: "High Risk",
         medium: "Medium Risk",
-        low: "Low / Verified"
+        low: "Safe / Verified"
       }
     },
     ta: {
       pageTitle: "NinaivuMap — வரலாற்று அபாய மற்றும் நினைவு வரைபடம் (மாதிரி)",
       brandAria: "NinaivuMap முகப்பு — வரைபடக் காட்சியை மீட்டமை",
-      brandSub: "நினைவு • நினைவு வரைபடம்",
+      brandBadge: "மாதிரி",
+      zoneCountSub: (n) => `${n} வரைபடப் பகுதிகள்`,
+      sidebarReport: "அபாயம் பதிவு செய்",
+      sidebarCollapse: "பக்கப்பட்டியைச் சுருக்கு",
+      sidebarExpand: "பக்கப்பட்டியை விரிவாக்கு",
+      mobileMenuOpenAria: "வழிசெலுத்தல் பட்டியைத் திற",
+      mobileMenuCloseAria: "வழிசெலுத்தல் பட்டியை மூடு",
+      mobileSearchAria: "பகுதிகளைத் தேடு",
+      navMap: "வரைபடக் கண்ணோட்டம்",
+      navReports: "அபாய அறிக்கைகள்",
+      navTimeline: "காலவரிசை",
+      navLibrary: "எச்சரிக்கை நூலகம்",
+      navSaved: "சேமித்தவை",
+      navLegend: "குறியீட்டு விளக்கம்",
+      sidebarArchiveTitle: "மாதிரி காப்பகத் தரவு",
+      sidebarArchiveSub: "விளக்கப் பதிவுகள் மட்டுமே",
+      searchToggleTitle: "பகுதி அல்லது நகரத்தைத் தேடு",
       searchLabel: "பகுதி பெயர், நகரம் அல்லது அபாயத்தைத் தேடுங்கள்",
-      searchPlaceholder: "பகுதி, நகரம் அல்லது அபாயத்தைத் தேடுங்கள்...",
+      searchPlaceholder: "பகுதி அல்லது நகரம்...",
       searchClearAria: "தேடலை அழி",
       searchNoMatch: "காப்பகத்தில் பொருந்தும் பகுதி அல்லது நகரம் இல்லை.",
       locate: "என் இருப்பிடம்",
       locateAria: "எனது தற்போதைய இருப்பிடத்தைப் பயன்படுத்து",
       locating: "தேடுகிறது...",
+      toolbarLayersTip: "வரைபட அடுக்கை மாற்று",
+      toolbarFilterTip: "வகைகளை வடிகட்டு",
+      toolbarLocateTip: "என் இருப்பிடம்",
+      toolbarLegendTip: "விளக்கத்தைக் காட்டு/மறை",
+      toolbarAria: "வரைபடக் கருவிகள்",
+      filterPopoverTitle: "அபாயங்களை வடிகட்டு",
+      basemapRowLabel: "வரைபட அடுக்கு:",
+      basemapLight: "எளிய ஒளி வரைபடம்",
+      basemapOsm: "விரிவான OSM",
       langToggleAria: "ஆங்கிலம் மற்றும் தமிழ் இடையே மொழியை மாற்று",
       langToggleTitle: "இடைமுகம், படிவம் மற்றும் அனைத்து அட்டைகளையும் ஆங்கிலம் / தமிழில் மாற்று",
       heroBadge: "வரலாற்று அபாய & நினைவு காப்பகம் • மாதிரி தரவு",
@@ -366,21 +443,20 @@
       legendHigh: "அதிக அபாயம்",
       legendMedium: "மிதமான அபாயம்",
       legendLow: "பாதுகாப்பானது / சரிபார்க்கப்பட்டது",
-      legendPending: "நிலுவையிலுள்ள சமூக அறிக்கை",
+      legendPending: "நிலுவை அறிக்கை",
       filterStatusText: (shown, total, parts) =>
         `${total}-இல் ${shown} பகுதிகள் (${parts.join(" • ")})`,
       timelineAria: "அப்போதும் இப்போதும் வரலாற்றுக் காலவரிசை",
       timelineKicker: "அப்போதும் இப்போதும்",
-      timelineHeading: "வரலாற்று நிலப்பரப்புக் காலவரிசை",
       timelineSliderLabel: "காலகட்டத்தைத் தேர்ந்தெடுக்கவும்: 1960, 1990 அல்லது 2026",
-      eraWaterLabel: "நீர்நிலைகள் / இயற்கை அரண்கள்",
-      eraRiskLabel: "செயலில் உள்ள அபாய இடங்கள்",
-      eraCompareToday: (wToday, rToday) => `இன்று (2026): ${wToday} இயற்கை • ${rToday} அபாயம்`,
-      eraCompareBaseline: (w1960, r1960) => `1960 நிலை: ${w1960} இயற்கை • ${r1960} அபாயம்`,
+      eraWaterLabel: "இயற்கை",
+      eraRiskLabel: "அபாயம்",
+      eraCompareToday: (wToday, rToday) => `2026: ${wToday} இயற்கை • ${rToday} அபாயம்`,
+      eraCompareBaseline: (w1960, r1960) => `1960: ${w1960} இயற்கை • ${r1960} அபாயம்`,
       eraTicks: {
-        1960: "பழைய பதிவு",
-        1990: "விரிவாக்கம்",
-        2026: "இன்று"
+        1960: "1960",
+        1990: "1990",
+        2026: "2026"
       },
       eraBadges: {
         1960: "பழைய நீர்நிலை காட்சி",
@@ -388,24 +464,29 @@
         2026: "தற்போதைய அபாயக் காட்சி"
       },
       eraOverviewNotes: {
-        1960: "மாதிரி 1960 அடிப்படை நிலை: இயற்கையான மணல் திட்டுகள், ஈரநிலங்கள், ஆற்றுப் படுகைகள் மற்றும் குறிக்கப்பட்ட கிணறுகள் பெரும்பாலான பகுதிகளைப் பாதுகாத்தன. எந்தக் குறியையும் அழுத்தி 1960 குறிப்பைப் படிக்கவும்.",
-        1990: "மாதிரி 1990 மாற்றக் காலம்: சாலைகள், நில நிரப்பல் மற்றும் தொழிற்சாலை விரிவாக்கத்தால் இயற்கை அரண்கள் குறைந்து அபாய இடங்கள் அதிகரித்தன. ஒப்பிட ஏதேனும் குறியை அழுத்தவும்.",
-        2026: "மாதிரி 2026 இன்றைய நிலை: இயற்கை அரண்கள் மிகக் குறைவாகவே எஞ்சியுள்ளன; குடியிருப்பு அபாயம் உயர்ந்துள்ளது. 1960-உடன் ஒப்பிட இடதுபுறம் நகர்த்தவும்."
+        1960: "1960 நிலை: இயற்கையான மணல் திட்டுகள், ஈரநிலங்கள், ஆற்றுப் படுகைகள் பெரும்பாலான பகுதிகளைப் பாதுகாத்தன. எந்தக் குறியையும் அழுத்தவும்.",
+        1990: "1990 மாற்றம்: சாலைகள், நில நிரப்பல் மற்றும் தொழிற்சாலைகளால் இயற்கை அரண்கள் குறைந்தன. ஒப்பிடக் குறியை அழுத்தவும்.",
+        2026: "2026 நிலை: இயற்கை அரண்கள் குறைந்து குடியிருப்பு அபாயம் உயர்ந்துள்ளது. 1960-உடன் ஒப்பிட இடதுபுறம் நகர்த்தவும்."
       },
       eraTooltipWater: (year) => `இயற்கை நீர்நிலை இருந்தது (${year})`,
       eraTooltipRisk: (year) => `அபாய இடம் (${year})`,
       eraTooltipCalm: (year) => `குறைந்த கட்டுமான அபாயம் (${year})`,
       panelAria: "பகுதி அபாய அறிக்கை பலகம்",
       panelHeading: "பகுதி அபாய அறிக்கை",
+      panelCloseAria: "அறிக்கை பலகையை மூடு",
       demoArchive: "மாதிரி காப்பகம்",
       pendingVerification: "சரிபார்ப்பு நிலுவையில்",
-      overviewTitle: "வரலாற்றை அறிய வரைபடத்தில் உள்ள குறியை அழுத்தவும்",
+      overviewTitle: "வரலாற்றை அறிய வட்டக் குறியைத் தேர்ந்தெடுக்கவும்",
       overviewText:
-        "ஒவ்வொரு வண்ணக் குறியும் மாதிரி வரலாற்று அபாயப் பகுதியையோ அல்லது சரிபார்ப்பு நிலுவையிலுள்ள சமூகப் பதிவையோ காட்டுகிறது. அபாய மதிப்பெண், வரலாறு, ஒலி வடிவம் மற்றும் பாதுகாப்புப் பட்டியலைக் காண ஒன்றைத் தேர்ந்தெடுக்கவும்.",
+        "வட்டத்திற்குள் உள்ள எண் அபாய மதிப்பெண்ணைக் (1–10) காட்டும்; P என்பது நிலுவை சமூக அறிக்கையைக் குறிக்கும். விவரங்கள், ஒலி வடிவம் மற்றும் பாதுகாப்புப் பட்டியலைக் காணக் கிளிக் செய்யவும்.",
+      savedOverviewTitle: "சேமித்தவை & சமூக அறிக்கைகள்",
+      savedOverviewEmpty: "இன்னும் சேமித்த இடங்களோ சமூக அறிக்கைகளோ இல்லை. எந்த அறிக்கையையும் சேமிக்கலாம் அல்லது புதிய அபாயத்தைப் பதிவு செய்யலாம்.",
       visibleListLabel: "மறக்கப்பட்ட எச்சரிக்கைகள்",
       backToList: "அனைத்து மறக்கப்பட்ட எச்சரிக்கைகளும்",
       prevZoneAria: "முந்தைய எச்சரிக்கை",
       nextZoneAria: "அடுத்த எச்சரிக்கை",
+      bookmarkAddAria: "சேமித்து வை",
+      bookmarkRemoveAria: "சேமிப்பிலிருந்து நீக்கு",
       riskScoreLabel: "ஒருங்கிணைந்த அபாய மதிப்பெண்",
       demoReportCount: (n) => `${n} அறிக்கைகள்`,
       storyHeading: "வரலாற்று நினைவு",
@@ -429,8 +510,7 @@
       emptyBtn: "அனைத்து எச்சரிக்கைகளையும் காட்டு",
       errorTitle: "வரைபடத்தைத் திறக்க முடியவில்லை",
       errorDesc:
-        "Leaflet.js அல்லது வரைபட அடுக்குகளை ஏற்ற முடியவில்லை (இணைய இணைப்பைச் சரிபார்க்கவும்). வலது பலகையில் உள்ள மறக்கப்பட்ட எச்சரிக்கைகளை நீங்கள் தொடர்ந்து பார்க்கலாம்.",
-      // Report a Past Danger Form
+        "Leaflet.js அல்லது வரைபட அடுக்குகளை ஏற்ற முடியவில்லை. பக்கப்பட்டியில் உள்ள அபாய அறிக்கைகளைக் கிளிக் செய்து பார்க்கவும்.",
       reportFormKicker: "சமூக ஆவணக் காப்பகம்",
       reportFormHeading: "கடந்தகால அபாயத்தைப் பதிவு செய்யுங்கள்",
       reportFormDescLead:
@@ -467,6 +547,10 @@
       toastReportRemoved: "சேமிக்கப்பட்ட அறிக்கை வரைபடம் மற்றும் localStorage-இலிருந்து நீக்கப்பட்டது.",
       toastPickStarted: "வரைபடத் தேர்வு இயக்கப்பட்டது — வரைபடத்தில் ஏதேனும் இடத்தைக் கிளிக் செய்யவும்.",
       toastPickDone: (lat, lng) => `ஆயங்கள் தேர்வு செய்யப்பட்டன: ${lat}, ${lng}`,
+      toastBookmarkAdded: "சேமித்தவை பட்டியலில் சேர்க்கப்பட்டது.",
+      toastBookmarkRemoved: "சேமித்தவை பட்டியலிலிருந்து நீக்கப்பட்டது.",
+      toastBasemapLight: "எளிய ஒளி வரைபடத்திற்கு (CartoDB Positron) மாற்றப்பட்டது.",
+      toastBasemapOsm: "விரிவான OpenStreetMap அடுக்கிற்கு மாற்றப்பட்டது.",
       userDefaultChecklist: [
         "இந்தப் பகுதிக்குரிய பழைய எல்லை ஆவணங்கள் மற்றும் முந்தைய செயற்கைக்கோள் படங்களைச் சரிபார்க்கவும்.",
         "சுயாதீனச் சரிபார்ப்பிற்காக அப்பகுதியின் மூத்த குடியிருப்பாளர்கள் மற்றும் உள்ளாட்சி அதிகாரிகளிடம் விசாரிக்கவும்.",
@@ -476,17 +560,15 @@
         stage === "pre"
           ? `${year}-ஐச் சுற்றிய சமூகப் பதிவு இது; முந்தைய நிலை இன்னும் சரிபார்க்கப்படவில்லை.`
           : `${year} ஆண்டைக் குறிப்பிடும் சமூகப் பதிவு. சுயாதீனக் களச் சரிபார்ப்பு நிலுவையில் உள்ளது.`,
-      // Forgotten Warnings Library
       libraryKicker: "உலகளாவிய நினைவு",
       libraryHeading: "மறக்கப்பட்ட எச்சரிக்கைகள் நூலகம்",
       libraryDesc:
         "பல நூற்றாண்டுகளாக உலகின் பல்வேறு சமூகங்கள் கற்களில் செதுக்கியும் பாறைகளைக் குறித்தும் நினைவுச் சின்னங்களை அமைத்தும் எதிர்காலத் தலைமுறைகளை எச்சரித்தன. இருப்பினும் அவசரம் தணியும் போது நினைவு மங்கிவிடுகிறது.",
-      // Footer & toasts
       footerDisclaimerLead: "மாதிரி தரவு அறிவிப்பு:",
       footerDisclaimerBody:
         "NinaivuMap-இல் காட்டப்படும் அனைத்து மாதிரிப் பதிவுகள், இடங்கள், வரலாற்றுச் சுருக்கங்கள், காலவரிசைக் குறிப்புகள், அபாய மதிப்பெண்கள் மற்றும் எண்ணிக்கைகள் மாதிரி முன்னோட்டத்திற்காக மட்டுமே உருவாக்கப்பட்டவை. பயனர் பதிவுகள் 'சரிபார்ப்பு நிலுவையில்' என உலாவியின் உள்ளூர் சேமிப்பில் மட்டுமே வைக்கப்படுகின்றன. இவை அதிகாரப்பூர்வ அரசு ஆலோசனைகள் அல்ல.",
       footerMetaPrefix: "NinaivuMap • குடிமக்கள் நினைவு மாதிரி • வரைபடத் தரவு © ",
-      footerMetaSuffix: " பங்களிப்பாளர்கள்",
+      footerMetaMid: " & ",
       userLocationTooltip: "உங்கள் இருப்பிடம்",
       toastSwitchedTa: "இடைமுகம், காலவரிசை, படிவம் மற்றும் அனைத்து அட்டைகளும் தமிழுக்கு மாற்றப்பட்டன.",
       toastSpeechUnsupported: "இந்த உலாவியில் ஒலி வாசிப்பு (Speech) வசதி ஆதரிக்கப்படவில்லை.",
@@ -498,7 +580,7 @@
         `இருப்பிடம் கண்டறியப்பட்டது. அருகிலுள்ள எச்சரிக்கை: ${city} (${km} கி.மீ தூரம்).`,
       toastGeoCentered: "உங்கள் இருப்பிடம் வரைபடத்தில் மையப்படுத்தப்பட்டது.",
       toastGeoDenied:
-        "இருப்பிட அனுமதி மறுக்கப்பட்டது. அனுமதியை இயக்கவும் அல்லது நகரத்தின் பெயரால் தேடவும்.",
+        "இருப்பிட அனுமதி மறுக்கப்பட்டது. உலாவியில் அனுமதியை இயக்கவும் அல்லது தேடலைப் பயன்படுத்தவும்.",
       toastGeoFailed:
         "தற்போது உங்கள் இருப்பிடத்தைக் கண்டறிய முடியவில்லை. நகரத்தின் பெயரால் தேடவும்.",
       toastCopied: (text) => `ஆயங்கள் நகலெடுக்கப்பட்டன: ${text}`,
@@ -518,56 +600,55 @@
       riskLabels: {
         high: "அதிக அபாயம்",
         medium: "மிதமான அபாயம்",
-        low: "குறைந்த / சரிபார்க்கப்பட்டது"
+        low: "பாதுகாப்பானது / சரிபார்க்கப்பட்டது"
       }
     }
   };
 
-  /* ---------- Persistence ---------- */
+  /* ---------- Safe localStorage helpers ---------- */
+  function readStorage(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, val) {
+    try {
+      window.localStorage.setItem(key, typeof val === "string" ? val : JSON.stringify(val));
+    } catch {
+      // Ignore restricted storage environments
+    }
+  }
+
   function loadSavedLang() {
     try {
-      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-      return saved === "ta" ? "ta" : "en";
+      return window.localStorage.getItem(LANG_STORAGE_KEY) === "ta" ? "ta" : "en";
     } catch {
       return "en";
     }
   }
 
-  function saveLang(lang) {
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   function loadUserReports() {
-    try {
-      const raw = window.localStorage.getItem(USER_REPORTS_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
-        (item) =>
-          item &&
-          typeof item.id === "string" &&
-          typeof item.title === "string" &&
-          typeof item.city === "string" &&
-          REPORT_CATEGORIES.includes(item.category) &&
-          Number.isFinite(Number(item.lat)) &&
-          Number.isFinite(Number(item.lng))
-      );
-    } catch {
-      return [];
-    }
+    const parsed = readStorage(USER_REPORTS_KEY, []);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.title === "string" &&
+        typeof item.city === "string" &&
+        REPORT_CATEGORIES.includes(item.category) &&
+        Number.isFinite(Number(item.lat)) &&
+        Number.isFinite(Number(item.lng))
+    );
   }
 
-  function saveUserReports(reports) {
-    try {
-      window.localStorage.setItem(USER_REPORTS_KEY, JSON.stringify(reports));
-    } catch {
-      // Ignore storage errors
-    }
+  function loadBookmarks() {
+    const parsed = readStorage(BOOKMARKS_KEY, []);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
   }
 
   // App State
@@ -575,29 +656,118 @@
     category: "All",
     query: "",
     selectedId: null,
+    panelOpen: false, // Clean full-bleed map on initial load
+    panelMode: "all", // 'all' | 'saved'
+    activeNav: "map",
+    sidebarCollapsed: false,
+    basemap: "light", // 'light' | 'osm'
+    legendVisible: true,
+    filterPopoverOpen: false,
     lang: loadSavedLang(),
     eraYear: 2026,
     isSpeaking: false,
     isPickingLocation: false,
     dropdownFocusIndex: -1,
-    locationNotice: null, // { type: 'error' | 'success', kind: 'unsupported' | 'denied' | 'failed' | 'found' | 'centered', city?, km? }
-    userReports: loadUserReports()
+    locationNotice: null,
+    userReports: loadUserReports(),
+    bookmarks: loadBookmarks()
   };
 
   // DOM References
   const els = {
+    appShell: document.getElementById("app-shell"),
+    sidebar: document.getElementById("sidebar"),
+    sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+    sidebarCollapseBtn: document.getElementById("sidebar-collapse-btn"),
+    sidebarMobileClose: document.getElementById("sidebar-mobile-close"),
+    mobileMenuBtn: document.getElementById("mobile-menu-btn"),
+    mobileBrandReset: document.getElementById("mobile-brand-reset"),
+    mobileBrandBadge: document.getElementById("mobile-brand-badge"),
+    mobileSearchBtn: document.getElementById("mobile-search-btn"),
     brandReset: document.getElementById("brand-reset"),
-    brandSub: document.getElementById("brand-sub"),
+    brandBadge: document.getElementById("brand-badge"),
+    sidebarZoneCount: document.getElementById("sidebar-zone-count"),
+    sidebarReportBtn: document.getElementById("sidebar-report-btn"),
+    sidebarReportLabel: document.getElementById("sidebar-report-label"),
+    sidebarSearchToggle: document.getElementById("sidebar-search-toggle"),
+    sidebarSearchWrap: document.getElementById("sidebar-search-wrap"),
     searchLabel: document.getElementById("search-label"),
     searchInput: document.getElementById("search-input"),
     searchClear: document.getElementById("search-clear"),
     searchResults: document.getElementById("search-results"),
-    locateBtn: document.getElementById("locate-btn"),
-    locateLabel: document.getElementById("locate-label"),
+    navMap: document.getElementById("nav-map"),
+    navReports: document.getElementById("nav-reports"),
+    navTimeline: document.getElementById("nav-timeline"),
+    navLibrary: document.getElementById("nav-library"),
+    navSaved: document.getElementById("nav-saved"),
+    navLabelMap: document.getElementById("nav-label-map"),
+    navLabelReports: document.getElementById("nav-label-reports"),
+    navLabelTimeline: document.getElementById("nav-label-timeline"),
+    navLabelLibrary: document.getElementById("nav-label-library"),
+    navLabelSaved: document.getElementById("nav-label-saved"),
+    navCountReports: document.getElementById("nav-count-reports"),
+    navCountSaved: document.getElementById("nav-count-saved"),
+    sidebarLegendBtn: document.getElementById("sidebar-legend-btn"),
+    navLabelLegend: document.getElementById("nav-label-legend"),
     langToggle: document.getElementById("lang-toggle"),
+    sidebarArchiveTitle: document.getElementById("sidebar-archive-title"),
+    sidebarArchiveSub: document.getElementById("sidebar-archive-sub"),
     locationBanner: document.getElementById("location-banner"),
     locationBannerText: document.getElementById("location-banner-text"),
     locationBannerClose: document.getElementById("location-banner-close"),
+    workspaceSection: document.getElementById("workspace-section"),
+    mapCard: document.getElementById("map-card"),
+    mapContainer: document.getElementById("map"),
+    eraBadgeYear: document.getElementById("era-badge-year"),
+    eraBadgeLabel: document.getElementById("era-badge-label"),
+    mapFilterStatus: document.getElementById("map-filter-status"),
+    mapStatusText: document.getElementById("map-status-text"),
+    clearFiltersBtn: document.getElementById("clear-filters-btn"),
+    mapPickBanner: document.getElementById("map-pick-banner"),
+    mapPickText: document.getElementById("map-pick-text"),
+    mapPickCancel: document.getElementById("map-pick-cancel"),
+    mapToolbar: document.getElementById("map-toolbar"),
+    toolbarLayersBtn: document.getElementById("toolbar-layers-btn"),
+    toolbarFilterBtn: document.getElementById("toolbar-filter-btn"),
+    toolbarFilterDot: document.getElementById("toolbar-filter-dot"),
+    locateBtn: document.getElementById("locate-btn"),
+    toolbarLegendBtn: document.getElementById("toolbar-legend-btn"),
+    filterPopover: document.getElementById("filter-popover"),
+    filterPopoverTitle: document.getElementById("filter-popover-title"),
+    resetViewBtn: document.getElementById("reset-view-btn"),
+    resetLabel: document.getElementById("reset-label"),
+    categoryChips: document.getElementById("category-chips"),
+    basemapRowLabel: document.getElementById("basemap-row-label"),
+    basemapStatusText: document.getElementById("basemap-status-text"),
+    mapLegend: document.getElementById("map-legend"),
+    legendHigh: document.getElementById("legend-high"),
+    legendMedium: document.getElementById("legend-medium"),
+    legendLow: document.getElementById("legend-low"),
+    legendPending: document.getElementById("legend-pending"),
+    reportPanel: document.getElementById("report-panel"),
+    panelHeading: document.getElementById("panel-heading"),
+    panelStatusChip: document.getElementById("panel-status-chip"),
+    reportPanelClose: document.getElementById("report-panel-close"),
+    reportBody: document.getElementById("report-body"),
+    timelineCard: document.getElementById("timeline-card"),
+    timelineKicker: document.getElementById("timeline-kicker"),
+    eraWaterCount: document.getElementById("era-water-count"),
+    eraWaterLabel: document.getElementById("era-water-label"),
+    eraRiskCount: document.getElementById("era-risk-count"),
+    eraRiskLabel: document.getElementById("era-risk-label"),
+    eraSliderLabel: document.getElementById("era-slider-label"),
+    eraSlider: document.getElementById("era-slider"),
+    eraTicks: document.getElementById("era-ticks"),
+    eraComparePill: document.getElementById("era-compare-pill"),
+    timelineNoteTag: document.getElementById("timeline-note-tag"),
+    timelineNoteText: document.getElementById("timeline-note-text"),
+    mapEmptyOverlay: document.getElementById("map-empty-overlay"),
+    emptyTitle: document.getElementById("empty-title"),
+    emptyDesc: document.getElementById("empty-desc"),
+    emptyResetBtn: document.getElementById("empty-reset-btn"),
+    mapErrorOverlay: document.getElementById("map-error-overlay"),
+    errorTitle: document.getElementById("error-title"),
+    errorDesc: document.getElementById("error-desc"),
     heroSection: document.getElementById("hero-section"),
     heroBadgeText: document.getElementById("hero-badge-text"),
     heroTitle: document.getElementById("hero-title"),
@@ -611,53 +781,7 @@
     statWarningsMeta: document.getElementById("stat-warnings-meta"),
     statReports: document.getElementById("stat-reports"),
     statReportsMeta: document.getElementById("stat-reports-meta"),
-    categoryChips: document.getElementById("category-chips"),
-    resetViewBtn: document.getElementById("reset-view-btn"),
-    resetLabel: document.getElementById("reset-label"),
-    mapCard: document.getElementById("map-card"),
-    mapContainer: document.getElementById("map"),
-    eraBadgeYear: document.getElementById("era-badge-year"),
-    eraBadgeLabel: document.getElementById("era-badge-label"),
-    mapPickBanner: document.getElementById("map-pick-banner"),
-    mapPickText: document.getElementById("map-pick-text"),
-    mapPickCancel: document.getElementById("map-pick-cancel"),
-    mapLegend: document.getElementById("map-legend"),
-    mapFilterStatus: document.getElementById("map-filter-status"),
-    mapStatusText: document.getElementById("map-status-text"),
-    clearFiltersBtn: document.getElementById("clear-filters-btn"),
-    legendHigh: document.getElementById("legend-high"),
-    legendMedium: document.getElementById("legend-medium"),
-    legendLow: document.getElementById("legend-low"),
-    legendPending: document.getElementById("legend-pending"),
-    mapEmptyOverlay: document.getElementById("map-empty-overlay"),
-    emptyTitle: document.getElementById("empty-title"),
-    emptyDesc: document.getElementById("empty-desc"),
-    emptyResetBtn: document.getElementById("empty-reset-btn"),
-    mapErrorOverlay: document.getElementById("map-error-overlay"),
-    errorTitle: document.getElementById("error-title"),
-    errorDesc: document.getElementById("error-desc"),
-    timelineCard: document.getElementById("timeline-card"),
-    timelineKicker: document.getElementById("timeline-kicker"),
-    timelineHeading: document.getElementById("timeline-heading"),
-    eraSliderLabel: document.getElementById("era-slider-label"),
-    eraSlider: document.getElementById("era-slider"),
-    eraWaterCount: document.getElementById("era-water-count"),
-    eraWaterLabel: document.getElementById("era-water-label"),
-    eraRiskCount: document.getElementById("era-risk-count"),
-    eraRiskLabel: document.getElementById("era-risk-label"),
-    eraComparePill: document.getElementById("era-compare-pill"),
-    eraSub1960: document.getElementById("era-sub-1960"),
-    eraSub1990: document.getElementById("era-sub-1990"),
-    eraSub2026: document.getElementById("era-sub-2026"),
-    eraTicks: document.getElementById("era-ticks"),
-    timelineNoteTag: document.getElementById("timeline-note-tag"),
-    timelineNoteText: document.getElementById("timeline-note-text"),
-    workspaceSection: document.getElementById("workspace-section"),
-    reportPanel: document.getElementById("report-panel"),
-    panelHeading: document.getElementById("panel-heading"),
-    panelStatusChip: document.getElementById("panel-status-chip"),
-    reportBody: document.getElementById("report-body"),
-    // Report Form elements
+    reportDangerSection: document.getElementById("report-danger-section"),
     reportFormKicker: document.getElementById("report-form-kicker"),
     reportFormHeading: document.getElementById("report-form-heading"),
     reportFormDesc: document.getElementById("report-form-desc"),
@@ -683,33 +807,32 @@
     reportFormError: document.getElementById("report-form-error"),
     reportSubmitBtn: document.getElementById("report-submit-btn"),
     reportResetBtn: document.getElementById("report-reset-btn"),
-    submittedHeading: document.getElementById("submitted-heading"),
     submittedDrawer: document.getElementById("submitted-drawer"),
+    submittedHeading: document.getElementById("submitted-heading"),
     submittedCount: document.getElementById("submitted-count"),
     submittedHint: document.getElementById("submitted-hint"),
     submittedList: document.getElementById("submitted-list"),
-    // Library elements
+    warningsLibrarySection: document.getElementById("warnings-library-section"),
     libraryKicker: document.getElementById("library-kicker"),
     libraryHeading: document.getElementById("library-heading"),
     libraryDesc: document.getElementById("library-desc"),
     libraryGrid: document.getElementById("library-grid"),
-    // Footer & Toast
     footerDisclaimer: document.getElementById("footer-disclaimer"),
     footerMeta: document.getElementById("footer-meta"),
     toast: document.getElementById("toast")
   };
 
-  // Leaflet & Speech State
+  // Runtime Objects
   let map = null;
+  let baseTileLayer = null;
   let markersLayer = null;
   let userMarker = null;
   let userCircle = null;
   let draftMarker = null;
-  const markerById = new Map();
   let toastTimer = null;
   let availableVoices = [];
 
-  /* ---------- Data & Localization Helpers ---------- */
+  /* ---------- Core Helpers ---------- */
   function getAllData() {
     return [...BASE_DATA, ...state.userReports];
   }
@@ -725,6 +848,12 @@
 
   function t() {
     return I18N[state.lang] || I18N.en;
+  }
+
+  function getSavedIdsSet() {
+    const ids = new Set(state.bookmarks);
+    state.userReports.forEach((r) => ids.add(r.id));
+    return ids;
   }
 
   function getLocalizedEntry(entry) {
@@ -776,7 +905,7 @@
     return state.lang === "ta" ? info.noteTa || info.note : info.note;
   }
 
-  function showToast(message, durationMs = 3600) {
+  function showToast(message, durationMs = 3400) {
     els.toast.textContent = message;
     els.toast.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
@@ -823,18 +952,13 @@
     const dLat = toRad(lat2 - lat1);
     const dLng = toRad(lng2 - lng1);
     const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) *
-        Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) *
-        Math.sin(dLng / 2);
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   function formatCoords(lat, lng) {
-    const ns = lat >= 0 ? "N" : "S";
-    const ew = lng >= 0 ? "E" : "W";
-    return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lng).toFixed(4)}° ${ew}`;
+    return `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? "E" : "W"}`;
   }
 
   function matchesQuery(entry, rawQuery) {
@@ -843,7 +967,7 @@
     const catTa = I18N.ta.categories[entry.category] || "";
     const riskTa = I18N.ta.riskLabels[entry.riskLevel] || "";
     const statusTa = entry.isUserReport ? I18N.ta.pendingVerification : I18N.ta.demoArchive;
-    const haystack = [
+    return [
       entry.title,
       entry.city,
       entry.district || "",
@@ -861,8 +985,8 @@
       entry.ta ? entry.ta.summary : ""
     ]
       .join(" ")
-      .toLowerCase();
-    return haystack.includes(q);
+      .toLowerCase()
+      .includes(q);
   }
 
   function getFilteredData() {
@@ -872,7 +996,71 @@
     });
   }
 
-  /* ---------- Web Speech API ("Listen" / "Stop") ---------- */
+  /* ---------- Sidebar, Mobile Drawer & Popover State ---------- */
+  function setActiveNav(key) {
+    state.activeNav = key;
+    document.querySelectorAll(".sidebar-nav .nav-item[data-nav]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.nav === key);
+    });
+  }
+
+  function setMobileNavOpen(open) {
+    els.appShell.classList.toggle("is-mobile-nav-open", open);
+    els.sidebarBackdrop.hidden = !open;
+    if (els.mobileMenuBtn) {
+      els.mobileMenuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
+
+  function setSidebarSearchOpen(open, shouldFocus = false) {
+    if (state.sidebarCollapsed && open) {
+      state.sidebarCollapsed = false;
+      els.appShell.classList.remove("is-sidebar-collapsed");
+      updateCollapseBtnCopy();
+      setTimeout(() => map && map.invalidateSize(), 240);
+    }
+    els.sidebarSearchWrap.hidden = !open;
+    els.sidebarSearchToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && shouldFocus) {
+      setTimeout(() => els.searchInput.focus(), 50);
+    }
+  }
+
+  function updateCollapseBtnCopy() {
+    const label = state.sidebarCollapsed ? t().sidebarExpand : t().sidebarCollapse;
+    els.sidebarCollapseBtn.setAttribute("aria-label", label);
+    els.sidebarCollapseBtn.setAttribute("title", label);
+    els.sidebarCollapseBtn.setAttribute(
+      "aria-expanded",
+      state.sidebarCollapsed ? "false" : "true"
+    );
+  }
+
+  function setFilterPopoverOpen(open) {
+    state.filterPopoverOpen = Boolean(open);
+    els.filterPopover.hidden = !state.filterPopoverOpen;
+    els.toolbarFilterBtn.setAttribute(
+      "aria-expanded",
+      state.filterPopoverOpen ? "true" : "false"
+    );
+  }
+
+  function setLegendVisible(visible) {
+    state.legendVisible = Boolean(visible);
+    els.mapLegend.hidden = !state.legendVisible;
+    els.toolbarLegendBtn.classList.toggle("is-active", state.legendVisible);
+    els.toolbarLegendBtn.setAttribute(
+      "aria-expanded",
+      state.legendVisible ? "true" : "false"
+    );
+  }
+
+  function setReportPanelOpen(open) {
+    state.panelOpen = Boolean(open);
+    els.reportPanel.hidden = !state.panelOpen;
+  }
+
+  /* ---------- Web Speech API ---------- */
   function speechSupported() {
     return (
       typeof window !== "undefined" &&
@@ -930,22 +1118,6 @@
     updateAudioBarUI();
   }
 
-  function buildSpeechText(rawEntry) {
-    const copy = t();
-    const loc = getLocalizedEntry(rawEntry);
-    const riskLabel = copy.riskLabels[rawEntry.riskLevel] || rawEntry.riskLevel;
-    const eraNote = getEraNoteText(rawEntry, state.eraYear);
-    const tips = (loc.safetyChecklist || []).join(" ");
-    return [
-      copy.speechIntro(loc, rawEntry.riskScore, riskLabel, rawEntry.historicYear),
-      loc.summary,
-      eraNote ? `${copy.speechEraPrefix(state.eraYear)}${eraNote}` : "",
-      tips ? `${copy.speechChecklistPrefix}${tips}` : ""
-    ]
-      .filter(Boolean)
-      .join(" ");
-  }
-
   function startSpeech() {
     const copy = t();
     if (!speechSupported()) {
@@ -956,19 +1128,27 @@
     if (!rawEntry) return;
 
     stopSpeech();
+    const loc = getLocalizedEntry(rawEntry);
+    const riskLabel = copy.riskLabels[rawEntry.riskLevel] || rawEntry.riskLevel;
+    const eraNote = getEraNoteText(rawEntry, state.eraYear);
+    const tips = (loc.safetyChecklist || []).join(" ");
+    const text = [
+      copy.speechIntro(loc, rawEntry.riskScore, riskLabel, rawEntry.historicYear),
+      loc.summary,
+      eraNote ? `${copy.speechEraPrefix(state.eraYear)}${eraNote}` : "",
+      tips ? `${copy.speechChecklistPrefix}${tips}` : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     const targetLang = state.lang === "ta" ? "ta-IN" : "en-IN";
-    const utterance = new window.SpeechSynthesisUtterance(buildSpeechText(rawEntry));
+    const utterance = new window.SpeechSynthesisUtterance(text);
     utterance.lang = targetLang;
     utterance.rate = state.lang === "ta" ? 0.94 : 0.98;
-    utterance.pitch = 1;
 
     const voice = pickVoice(targetLang);
-    if (voice) {
-      utterance.voice = voice;
-    } else if (state.lang === "ta") {
-      showToast(copy.toastSpeechNoTamilVoice, 4200);
-    }
+    if (voice) utterance.voice = voice;
+    else if (state.lang === "ta") showToast(copy.toastSpeechNoTamilVoice, 4200);
 
     utterance.onstart = () => {
       state.isSpeaking = true;
@@ -1003,28 +1183,19 @@
     state.isPickingLocation = Boolean(active);
     const copy = t();
 
-    if (els.mapContainer) {
-      els.mapContainer.classList.toggle("is-picking", state.isPickingLocation);
-    }
-    if (els.mapPickBanner) {
-      els.mapPickBanner.hidden = !state.isPickingLocation;
-    }
-    if (els.pickOnMapBtn) {
-      els.pickOnMapBtn.classList.toggle("is-picking", state.isPickingLocation);
-      els.pickOnMapBtn.setAttribute(
-        "aria-pressed",
-        state.isPickingLocation ? "true" : "false"
-      );
-    }
-    if (els.pickOnMapLabel) {
-      els.pickOnMapLabel.textContent = state.isPickingLocation
-        ? copy.pickingOnMap
-        : copy.pickOnMap;
-    }
+    els.mapContainer.classList.toggle("is-picking", state.isPickingLocation);
+    els.mapPickBanner.hidden = !state.isPickingLocation;
+    els.pickOnMapBtn.classList.toggle("is-picking", state.isPickingLocation);
+    els.pickOnMapBtn.setAttribute("aria-pressed", state.isPickingLocation ? "true" : "false");
+    els.pickOnMapLabel.textContent = state.isPickingLocation
+      ? copy.pickingOnMap
+      : copy.pickOnMap;
 
     if (state.isPickingLocation) {
-      if (scrollToMap && els.mapCard) {
-        els.mapCard.scrollIntoView({ behavior: "smooth", block: "center" });
+      setMobileNavOpen(false);
+      setFilterPopoverOpen(false);
+      if (scrollToMap) {
+        els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       showToast(copy.toastPickStarted, 3200);
     }
@@ -1048,68 +1219,63 @@
   }
 
   function clearDraftMarker() {
-    if (draftMarker && map) {
-      map.removeLayer(draftMarker);
-    }
+    if (draftMarker && map) map.removeLayer(draftMarker);
     draftMarker = null;
   }
 
   function handlePickedCoords(lat, lng) {
     const latStr = Number(lat).toFixed(4);
     const lngStr = Number(lng).toFixed(4);
-    if (els.reportLatInput) els.reportLatInput.value = latStr;
-    if (els.reportLngInput) els.reportLngInput.value = lngStr;
+    els.reportLatInput.value = latStr;
+    els.reportLngInput.value = lngStr;
     updateDraftMarker(Number(latStr), Number(lngStr));
     setPickingMode(false);
     showToast(t().toastPickDone(latStr, lngStr), 3000);
-    if (els.dangerReportForm) {
-      els.dangerReportForm.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    els.dangerReportForm.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  /* ---------- Leaflet Map Initialization ---------- */
-  function createPinIcon(entry, isSelected) {
-    const color = RISK_COLORS[entry.riskLevel] || RISK_COLORS.medium;
-    const stroke = isSelected
-      ? "#f59e0b"
-      : entry.isUserReport
-        ? "#38bdf8"
-        : "#0f172a";
-    const strokeWidth = isSelected ? 2.5 : entry.isUserReport ? 2.2 : 1.7;
+  /* ---------- Leaflet Map & Soft Halo Markers ---------- */
+  function setBasemap(mode) {
+    state.basemap = mode === "osm" ? "osm" : "light";
+    els.mapCard.dataset.basemap = state.basemap;
+    if (els.basemapStatusText) {
+      els.basemapStatusText.textContent =
+        state.basemap === "osm" ? t().basemapOsm : t().basemapLight;
+    }
+    els.toolbarLayersBtn.setAttribute(
+      "aria-pressed",
+      state.basemap === "osm" ? "true" : "false"
+    );
+    if (!map) return;
+    if (baseTileLayer) map.removeLayer(baseTileLayer);
+    const cfg = BASEMAPS[state.basemap];
+    baseTileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
+    baseTileLayer.bringToBack();
+  }
+
+  function createHaloIcon(entry, isSelected) {
+    const palette = entry.isUserReport
+      ? RISK_COLORS.pending
+      : RISK_COLORS[entry.riskLevel] || RISK_COLORS.medium;
     const eraInfo = getEraEntry(entry, state.eraYear);
     const showWaterRing = state.eraYear !== 2026 && eraInfo.waterbody;
     const isCalmHistorical = state.eraYear !== 2026 && !eraInfo.riskActive;
-
-    const pulseHtml =
-      (entry.riskLevel === "high" && state.eraYear === 2026) || isSelected
-        ? `<span class="nm-pin-pulse" style="background:${isSelected ? "#f59e0b" : color};"></span>`
-        : "";
-    const waterRingHtml = showWaterRing ? `<span class="nm-pin-water-ring"></span>` : "";
+    const displayValue = entry.isUserReport ? "P" : entry.riskScore;
 
     const html = `
-      <div class="nm-pin ${isSelected ? "is-selected" : ""} ${isCalmHistorical ? "is-historical-calm" : ""}">
-        ${waterRingHtml}
-        ${pulseHtml}
-        <svg viewBox="0 0 32 38" width="32" height="38" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path
-            d="M16 1.8C8.4 1.8 2.4 7.8 2.4 15.2C2.4 24.7 16 36.4 16 36.4C16 36.4 29.6 24.7 29.6 15.2C29.6 7.8 23.6 1.8 16 1.8Z"
-            fill="${color}"
-            stroke="${stroke}"
-            stroke-width="${strokeWidth}"
-            ${entry.isUserReport ? 'stroke-dasharray="3 1.5"' : ""}
-          />
-          <circle cx="16" cy="14.6" r="8.2" fill="rgba(15,23,42,0.42)" />
-        </svg>
-        <span class="nm-pin-score">${escapeHtml(entry.isUserReport ? "P" : entry.riskScore)}</span>
+      <div class="nm-halo-marker ${isSelected ? "is-selected" : ""} ${entry.isUserReport ? "is-pending" : ""} ${isCalmHistorical ? "is-historical-calm" : ""}">
+        ${showWaterRing ? '<span class="nm-halo-water"></span>' : ""}
+        <span class="nm-halo-ring" style="background:${palette.halo};"></span>
+        <span class="nm-halo-core" style="background:${palette.solid};">${escapeHtml(displayValue)}</span>
       </div>
     `;
 
     return L.divIcon({
       className: "nm-marker-wrap",
       html,
-      iconSize: [32, 38],
-      iconAnchor: [16, 37],
-      tooltipAnchor: [0, -34]
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
+      tooltipAnchor: [0, -18]
     });
   }
 
@@ -1127,12 +1293,7 @@
       zoomControl: true
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(map);
-
+    setBasemap("light");
     markersLayer = L.layerGroup().addTo(map);
 
     map.on("click", (e) => {
@@ -1149,15 +1310,12 @@
       return;
     }
     const bounds = L.latLngBounds(entries.map((item) => [item.lat, item.lng]));
-    map.fitBounds(bounds.pad(0.16), { maxZoom, animate: true, duration: 0.65 });
+    map.fitBounds(bounds.pad(0.18), { maxZoom, animate: true, duration: 0.65 });
   }
 
   function renderMarkers(filtered) {
     if (!map || !markersLayer) return;
-
     markersLayer.clearLayers();
-    markerById.clear();
-
     const copy = t();
 
     filtered.forEach((entry) => {
@@ -1165,7 +1323,7 @@
       const isSelected = entry.id === state.selectedId;
       const eraInfo = getEraEntry(entry, state.eraYear);
       const marker = L.marker([entry.lat, entry.lng], {
-        icon: createPinIcon(entry, isSelected),
+        icon: createHaloIcon(entry, isSelected),
         title: `${loc.title} — ${loc.city}`,
         zIndexOffset: isSelected
           ? 1000
@@ -1200,31 +1358,25 @@
           handlePickedCoords(entry.lat, entry.lng);
           return;
         }
-        selectEntry(entry.id, { zoom: true, scrollPanel: true });
+        selectEntry(entry.id, { zoom: true });
       });
 
       marker.addTo(markersLayer);
-      markerById.set(entry.id, marker);
     });
 
-    if (userMarker) {
-      userMarker.setTooltipContent(copy.userLocationTooltip);
-    }
+    if (userMarker) userMarker.setTooltipContent(copy.userLocationTooltip);
   }
 
   /* ---------- UI Rendering ---------- */
   function renderCategoryChips() {
     const copy = t();
     const queryFiltered = getAllData().filter((entry) => matchesQuery(entry, state.query));
-
     els.categoryChips.innerHTML = CATEGORIES.map((category) => {
       const count =
         category === "All"
           ? queryFiltered.length
           : queryFiltered.filter((item) => item.category === category).length;
       const isActive = state.category === category;
-      const label = copy.categories[category] || category;
-
       return `
         <button
           type="button"
@@ -1232,11 +1384,13 @@
           data-category="${escapeHtml(category)}"
           aria-pressed="${isActive ? "true" : "false"}"
         >
-          <span>${escapeHtml(label)}</span>
+          <span>${escapeHtml(copy.categories[category] || category)}</span>
           <span class="chip-count">${count}</span>
         </button>
       `;
     }).join("");
+
+    els.toolbarFilterDot.hidden = state.category === "All";
   }
 
   function renderStats(filtered) {
@@ -1251,6 +1405,11 @@
       0
     );
     const pendingCount = filtered.filter((e) => e.isUserReport).length;
+    const savedCount = getSavedIdsSet().size;
+
+    els.sidebarZoneCount.textContent = copy.zoneCountSub(allTotal);
+    els.navCountReports.textContent = String(filtered.length);
+    els.navCountSaved.textContent = String(savedCount);
 
     els.statMapped.textContent = String(filtered.length);
     els.statMappedMeta.textContent =
@@ -1269,20 +1428,13 @@
     const copy = t();
     const eraIndex = Math.max(0, ERAS.indexOf(state.eraYear));
 
-    if (els.mapCard) els.mapCard.dataset.era = String(state.eraYear);
-    if (els.eraBadgeYear) els.eraBadgeYear.textContent = String(state.eraYear);
-    if (els.eraBadgeLabel) {
-      els.eraBadgeLabel.textContent = copy.eraBadges[state.eraYear] || "";
-    }
+    els.mapCard.dataset.era = String(state.eraYear);
+    els.eraBadgeYear.textContent = String(state.eraYear);
+    els.eraBadgeLabel.textContent = copy.eraBadges[state.eraYear] || "";
 
-    if (els.eraSlider) {
-      els.eraSlider.value = String(eraIndex);
-      els.eraSlider.setAttribute("aria-valuenow", String(state.eraYear));
-      els.eraSlider.setAttribute(
-        "aria-valuetext",
-        `${state.eraYear} — ${copy.eraTicks[state.eraYear] || ""}`
-      );
-    }
+    els.eraSlider.value = String(eraIndex);
+    els.eraSlider.setAttribute("aria-valuenow", String(state.eraYear));
+    els.eraSlider.setAttribute("aria-valuetext", String(state.eraYear));
 
     document.querySelectorAll(".era-tick[data-era-index]").forEach((btn) => {
       btn.classList.toggle("is-active", Number(btn.dataset.eraIndex) === eraIndex);
@@ -1295,24 +1447,20 @@
     const water1960 = filtered.filter((e) => getEraEntry(e, 1960).waterbody).length;
     const risk1960 = filtered.filter((e) => getEraEntry(e, 1960).riskActive).length;
 
-    if (els.eraWaterCount) els.eraWaterCount.textContent = String(waterNow);
-    if (els.eraRiskCount) els.eraRiskCount.textContent = String(riskNow);
-    if (els.eraComparePill) {
-      els.eraComparePill.textContent =
-        state.eraYear === 2026
-          ? copy.eraCompareBaseline(water1960, risk1960)
-          : copy.eraCompareToday(water2026, risk2026);
-    }
+    els.eraWaterCount.textContent = String(waterNow);
+    els.eraRiskCount.textContent = String(riskNow);
+    els.eraComparePill.textContent =
+      state.eraYear === 2026
+        ? copy.eraCompareBaseline(water1960, risk1960)
+        : copy.eraCompareToday(water2026, risk2026);
 
     const selected = filtered.find((e) => e.id === state.selectedId) || null;
-    if (els.timelineNoteTag) els.timelineNoteTag.textContent = String(state.eraYear);
-    if (els.timelineNoteText) {
-      if (selected) {
-        const loc = getLocalizedEntry(selected);
-        els.timelineNoteText.textContent = `${loc.city} — ${getEraNoteText(selected, state.eraYear)}`;
-      } else {
-        els.timelineNoteText.textContent = copy.eraOverviewNotes[state.eraYear] || "";
-      }
+    els.timelineNoteTag.textContent = String(state.eraYear);
+    if (selected) {
+      const loc = getLocalizedEntry(selected);
+      els.timelineNoteText.textContent = `${loc.city} — ${getEraNoteText(selected, state.eraYear)}`;
+    } else {
+      els.timelineNoteText.textContent = copy.eraOverviewNotes[state.eraYear] || "";
     }
   }
 
@@ -1339,8 +1487,9 @@
     const clamped = Math.max(0, Math.min(10, Math.round(score)));
     const segments = [];
     for (let i = 1; i <= 10; i++) {
-      const cls = i <= clamped ? `score-seg fill-${riskLevel}` : "score-seg";
-      segments.push(`<span class="${cls}"></span>`);
+      segments.push(
+        `<span class="${i <= clamped ? `score-seg fill-${riskLevel}` : "score-seg"}"></span>`
+      );
     }
     return `<div class="score-bar-track" aria-hidden="true">${segments.join("")}</div>`;
   }
@@ -1350,23 +1499,29 @@
     const rawSelected = filtered.find((e) => e.id === state.selectedId) || null;
 
     if (!rawSelected) {
-      const sorted = [...filtered].sort((a, b) => {
+      const savedSet = getSavedIdsSet();
+      const source =
+        state.panelMode === "saved"
+          ? getAllData().filter((item) => savedSet.has(item.id))
+          : filtered;
+      const sorted = [...source].sort((a, b) => {
         if (Boolean(b.isUserReport) !== Boolean(a.isUserReport)) {
           return b.isUserReport ? 1 : -1;
         }
         return b.riskScore - a.riskScore;
       });
+
+      const listTitle =
+        state.panelMode === "saved" ? copy.savedOverviewTitle : copy.visibleListLabel;
       const listHtml =
         sorted.length === 0
-          ? `<div class="report-empty-list">${escapeHtml(copy.emptyTitle)}. ${escapeHtml(copy.emptyDesc)}</div>`
+          ? `<div class="report-empty-list">${escapeHtml(state.panelMode === "saved" ? copy.savedOverviewEmpty : `${copy.emptyTitle}. ${copy.emptyDesc}`)}</div>`
           : sorted
               .map((entry) => {
                 const loc = getLocalizedEntry(entry);
                 const catLabel = copy.categories[entry.category] || entry.category;
-                const riskClass = `risk-${entry.riskLevel}`;
-                const pendingBadge = entry.isUserReport
-                  ? `<span class="tag tag-pending">${escapeHtml(copy.pendingVerification)}</span>`
-                  : "";
+                const riskClass = entry.isUserReport ? "tag-pending" : `risk-${entry.riskLevel}`;
+                const scoreText = entry.isUserReport ? "P" : `${entry.riskScore}/10`;
                 return `
                   <button type="button" class="zone-item" data-select-id="${escapeHtml(entry.id)}">
                     <div class="zone-item-left">
@@ -1377,22 +1532,24 @@
                         <span>${escapeHtml(catLabel)}</span>
                         <span>&bull;</span>
                         <span>${escapeHtml(entry.historicYear)}</span>
-                        ${pendingBadge}
                       </div>
                     </div>
-                    <span class="zone-score-pill ${riskClass}">${escapeHtml(entry.riskScore)}/10</span>
+                    <span class="zone-score-pill ${riskClass}">${escapeHtml(scoreText)}</span>
                   </button>
                 `;
               })
               .join("");
 
+      els.panelStatusChip.textContent =
+        state.panelMode === "saved" ? copy.navSaved : copy.demoArchive;
+
       els.reportBody.innerHTML = `
         <div class="overview-intro">
-          <p class="overview-intro-title">${escapeHtml(copy.overviewTitle)}</p>
+          <p class="overview-intro-title">${escapeHtml(state.panelMode === "saved" ? copy.savedOverviewTitle : copy.overviewTitle)}</p>
           <p class="overview-intro-text">${escapeHtml(copy.overviewText)}</p>
         </div>
         <div class="overview-list-header">
-          <span>${escapeHtml(copy.visibleListLabel)}</span>
+          <span>${escapeHtml(listTitle)}</span>
           <span>${sorted.length}</span>
         </div>
         <div class="zone-list">${listHtml}</div>
@@ -1403,11 +1560,15 @@
     const selected = getLocalizedEntry(rawSelected);
     const catLabel = copy.categories[selected.category] || selected.category;
     const riskLabel = copy.riskLabels[selected.riskLevel] || selected.riskLevel;
-    const riskColor = RISK_COLORS[selected.riskLevel] || RISK_COLORS.medium;
+    const riskPalette = rawSelected.isUserReport
+      ? RISK_COLORS.pending
+      : RISK_COLORS[selected.riskLevel] || RISK_COLORS.medium;
     const coordsText = formatCoords(selected.lat, selected.lng);
     const reportsCount = Number(selected.demoReports) || 0;
     const eraNote = getEraNoteText(rawSelected, state.eraYear);
-    const statusBadgeClass = rawSelected.isUserReport ? "tag tag-pending" : "tag";
+    const isBookmarked = state.bookmarks.includes(rawSelected.id);
+
+    els.panelStatusChip.textContent = selected.verificationStatus;
 
     const checklistHtml = (selected.safetyChecklist || [])
       .map(
@@ -1431,6 +1592,18 @@
           <span>${escapeHtml(copy.backToList)}</span>
         </button>
         <div class="report-step-btns">
+          <button
+            type="button"
+            class="icon-btn ${isBookmarked ? "is-bookmarked" : ""}"
+            id="bookmark-zone-btn"
+            title="${escapeHtml(isBookmarked ? copy.bookmarkRemoveAria : copy.bookmarkAddAria)}"
+            aria-label="${escapeHtml(isBookmarked ? copy.bookmarkRemoveAria : copy.bookmarkAddAria)}"
+            aria-pressed="${isBookmarked ? "true" : "false"}"
+          >
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="${isBookmarked ? "currentColor" : "none"}" aria-hidden="true">
+              <path d="M5.5 3.5H14.5V16.5L10 13.2L5.5 16.5V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+            </svg>
+          </button>
           <button type="button" class="icon-btn" id="prev-zone-btn" title="${escapeHtml(copy.prevZoneAria)}" aria-label="${escapeHtml(copy.prevZoneAria)}">&lsaquo;</button>
           <button type="button" class="icon-btn" id="next-zone-btn" title="${escapeHtml(copy.nextZoneAria)}" aria-label="${escapeHtml(copy.nextZoneAria)}">&rsaquo;</button>
         </div>
@@ -1439,7 +1612,7 @@
       <div class="report-badges">
         <span class="tag tag-amber">${escapeHtml(catLabel)}</span>
         <span class="tag">${escapeHtml(selected.historicYear)}</span>
-        <span class="${statusBadgeClass}">${escapeHtml(selected.verificationStatus)}</span>
+        <span class="${rawSelected.isUserReport ? "tag tag-pending" : "tag"}">${escapeHtml(selected.verificationStatus)}</span>
         <span class="tag">${escapeHtml(selected.id)}</span>
       </div>
 
@@ -1458,26 +1631,14 @@
           </span>
           <span id="audio-status-text">${escapeHtml(state.isSpeaking ? copy.audioSpeaking : copy.audioReady)}</span>
         </div>
-        <button
-          type="button"
-          id="listen-btn"
-          class="btn btn-sm btn-listen"
-          aria-label="${escapeHtml(copy.listenAria)}"
-          ${state.isSpeaking ? "hidden" : ""}
-        >
+        <button type="button" id="listen-btn" class="btn btn-sm btn-listen" aria-label="${escapeHtml(copy.listenAria)}" ${state.isSpeaking ? "hidden" : ""}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M4 8H7L11.5 4.2V15.8L7 12H4V8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
             <path d="M14.2 7.2C15.1 8.1 15.1 11.9 14.2 12.8M16.4 5C18.3 7.2 18.3 12.8 16.4 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
           </svg>
           <span>${escapeHtml(copy.listenBtn)}</span>
         </button>
-        <button
-          type="button"
-          id="stop-speech-btn"
-          class="btn btn-sm btn-stop"
-          aria-label="${escapeHtml(copy.stopAria)}"
-          ${state.isSpeaking ? "" : "hidden"}
-        >
+        <button type="button" id="stop-speech-btn" class="btn btn-sm btn-stop" aria-label="${escapeHtml(copy.stopAria)}" ${state.isSpeaking ? "" : "hidden"}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <rect x="5.5" y="5.5" width="9" height="9" rx="1.8" fill="currentColor" />
           </svg>
@@ -1492,7 +1653,7 @@
         </div>
         <div class="risk-score-value-row">
           <div>
-            <span class="risk-score-num" style="color:${riskColor};">${escapeHtml(selected.riskScore)}</span>
+            <span class="risk-score-num" style="color:${riskPalette.solid};">${escapeHtml(selected.riskScore)}</span>
             <span class="risk-score-denom">/ 10</span>
           </div>
           <span class="risk-score-reports">${escapeHtml(copy.demoReportCount(reportsCount))}</span>
@@ -1520,7 +1681,7 @@
       </section>
 
       <div class="report-actions">
-        <button type="button" class="btn btn-amber" id="zoom-pin-btn">${escapeHtml(copy.zoomToPin)}</button>
+        <button type="button" class="btn btn-brand" id="zoom-pin-btn">${escapeHtml(copy.zoomToPin)}</button>
         <button type="button" class="btn btn-ghost" id="copy-coords-btn">${escapeHtml(copy.copyCoords)}</button>
       </div>
 
@@ -1532,11 +1693,7 @@
 
   function renderSubmittedReports() {
     const copy = t();
-    if (els.submittedCount) {
-      els.submittedCount.textContent = String(state.userReports.length);
-    }
-    if (!els.submittedList) return;
-
+    els.submittedCount.textContent = String(state.userReports.length);
     if (state.userReports.length === 0) {
       els.submittedList.innerHTML = `<div class="submitted-empty">${escapeHtml(copy.submittedEmpty)}</div>`;
       return;
@@ -1549,9 +1706,7 @@
         return `
           <div class="submitted-item">
             <div class="submitted-item-top">
-              <button type="button" class="submitted-item-title" data-view-report="${escapeHtml(entry.id)}">
-                ${escapeHtml(entry.title)}
-              </button>
+              <button type="button" class="submitted-item-title" data-view-report="${escapeHtml(entry.id)}">${escapeHtml(entry.title)}</button>
               <span class="tag tag-pending">${escapeHtml(copy.pendingVerification)}</span>
             </div>
             <div class="submitted-item-meta">
@@ -1562,12 +1717,8 @@
               <span>${escapeHtml(entry.historicYear)}</span>
             </div>
             <div class="submitted-item-actions">
-              <button type="button" class="back-link" data-view-report="${escapeHtml(entry.id)}">
-                ${escapeHtml(copy.submittedViewBtn)} &rarr;
-              </button>
-              <button type="button" class="btn-link-danger" data-delete-report="${escapeHtml(entry.id)}">
-                ${escapeHtml(copy.submittedRemoveBtn)}
-              </button>
+              <button type="button" class="back-link" data-view-report="${escapeHtml(entry.id)}">${escapeHtml(copy.submittedViewBtn)} &rarr;</button>
+              <button type="button" class="btn-link-danger" data-delete-report="${escapeHtml(entry.id)}">${escapeHtml(copy.submittedRemoveBtn)}</button>
             </div>
           </div>
         `;
@@ -1576,7 +1727,6 @@
   }
 
   function renderLibrary() {
-    if (!els.libraryGrid) return;
     const langKey = state.lang === "ta" ? "ta" : "en";
     els.libraryGrid.innerHTML = LIBRARY_CARDS.map((card) => {
       const content = card[langKey];
@@ -1600,7 +1750,6 @@
   }
 
   function renderCategorySelectOptions() {
-    if (!els.reportCategoryInput) return;
     const copy = t();
     const prevValue = els.reportCategoryInput.value || "Flood";
     els.reportCategoryInput.innerHTML = REPORT_CATEGORIES.map((category) => {
@@ -1618,15 +1767,37 @@
     document.title = copy.pageTitle;
 
     els.brandReset.setAttribute("aria-label", copy.brandAria);
-    els.brandSub.textContent = copy.brandSub;
+    els.mobileBrandReset.setAttribute("aria-label", copy.brandAria);
+    els.brandBadge.textContent = copy.brandBadge;
+    els.mobileBrandBadge.textContent = copy.brandBadge;
+    els.mobileMenuBtn.setAttribute("aria-label", copy.mobileMenuOpenAria);
+    els.sidebarMobileClose.setAttribute("aria-label", copy.mobileMenuCloseAria);
+    els.mobileSearchBtn.setAttribute("aria-label", copy.mobileSearchAria);
+    updateCollapseBtnCopy();
 
-    if (els.searchLabel) els.searchLabel.textContent = copy.searchLabel;
+    els.sidebarReportLabel.textContent = copy.sidebarReport;
+    els.sidebarSearchToggle.setAttribute("aria-label", copy.searchToggleTitle);
+    els.sidebarSearchToggle.setAttribute("title", copy.searchToggleTitle);
+    els.searchLabel.textContent = copy.searchLabel;
     els.searchInput.placeholder = copy.searchPlaceholder;
     els.searchInput.setAttribute("aria-label", copy.searchLabel);
     els.searchClear.setAttribute("aria-label", copy.searchClearAria);
 
-    els.locateBtn.setAttribute("aria-label", copy.locateAria);
-    els.locateLabel.textContent = copy.locate;
+    els.navLabelMap.textContent = copy.navMap;
+    els.navLabelReports.textContent = copy.navReports;
+    els.navLabelTimeline.textContent = copy.navTimeline;
+    els.navLabelLibrary.textContent = copy.navLibrary;
+    els.navLabelSaved.textContent = copy.navSaved;
+    els.navLabelLegend.textContent = copy.navLegend;
+    els.navMap.setAttribute("title", copy.navMap);
+    els.navReports.setAttribute("title", copy.navReports);
+    els.navTimeline.setAttribute("title", copy.navTimeline);
+    els.navLibrary.setAttribute("title", copy.navLibrary);
+    els.navSaved.setAttribute("title", copy.navSaved);
+    els.sidebarLegendBtn.setAttribute("title", copy.navLegend);
+
+    els.sidebarArchiveTitle.textContent = copy.sidebarArchiveTitle;
+    els.sidebarArchiveSub.textContent = copy.sidebarArchiveSub;
 
     els.langToggle.setAttribute("aria-label", copy.langToggleAria);
     els.langToggle.setAttribute("title", copy.langToggleTitle);
@@ -1635,103 +1806,96 @@
     });
     els.langToggle.setAttribute("aria-pressed", state.lang === "ta" ? "true" : "false");
 
-    if (els.locationBannerClose) {
-      els.locationBannerClose.setAttribute("aria-label", copy.locationBannerDismissAria);
-    }
-    if (els.heroSection) els.heroSection.setAttribute("aria-label", copy.heroSectionAria);
-    if (els.workspaceSection) {
-      els.workspaceSection.setAttribute("aria-label", copy.workspaceSectionAria);
-    }
-    if (els.eraTicks) els.eraTicks.setAttribute("aria-label", copy.eraTicksAria);
-    if (els.submittedDrawer) {
-      els.submittedDrawer.setAttribute("aria-label", copy.submittedDrawerAria);
-    }
+    els.locationBannerClose.setAttribute("aria-label", copy.locationBannerDismissAria);
+    els.workspaceSection.setAttribute("aria-label", copy.workspaceSectionAria);
+    els.heroSection.setAttribute("aria-label", copy.heroSectionAria);
+    els.eraTicks.setAttribute("aria-label", copy.eraTicksAria);
+    els.submittedDrawer.setAttribute("aria-label", copy.submittedDrawerAria);
 
-    els.heroBadgeText.textContent = copy.heroBadge;
-    els.heroTitle.innerHTML = `${escapeHtml(copy.heroTitlePrefix)}<span class="highlight">${escapeHtml(copy.heroTitleHighlight)}</span>`;
-    els.heroSubtitle.textContent = copy.heroSubtitle;
+    els.mapContainer.setAttribute("aria-label", copy.mapAria);
+    els.mapPickText.textContent = copy.mapPickText;
+    els.mapPickCancel.textContent = copy.mapPickCancel;
+    els.mapToolbar.setAttribute("aria-label", copy.toolbarAria);
+    els.toolbarLayersBtn.setAttribute("data-tooltip", copy.toolbarLayersTip);
+    els.toolbarLayersBtn.setAttribute("aria-label", copy.toolbarLayersTip);
+    els.toolbarFilterBtn.setAttribute("data-tooltip", copy.toolbarFilterTip);
+    els.toolbarFilterBtn.setAttribute("aria-label", copy.toolbarFilterTip);
+    els.locateBtn.setAttribute("data-tooltip", copy.toolbarLocateTip);
+    els.locateBtn.setAttribute("aria-label", copy.locateAria);
+    els.toolbarLegendBtn.setAttribute("data-tooltip", copy.toolbarLegendTip);
+    els.toolbarLegendBtn.setAttribute("aria-label", copy.toolbarLegendTip);
 
-    els.statLabelMapped.textContent = copy.statMapped;
-    els.statLabelWarnings.textContent = copy.statWarnings;
-    els.statLabelReports.textContent = copy.statReports;
-
+    els.filterPopoverTitle.textContent = copy.filterPopoverTitle;
     els.categoryChips.setAttribute("aria-label", copy.filterGroupAria);
     els.resetViewBtn.setAttribute("title", copy.resetViewTitle);
     els.resetLabel.textContent = copy.resetView;
     els.clearFiltersBtn.textContent = copy.clear;
+    els.basemapRowLabel.textContent = copy.basemapRowLabel;
+    els.basemapStatusText.textContent =
+      state.basemap === "osm" ? copy.basemapOsm : copy.basemapLight;
 
-    els.mapContainer.setAttribute("aria-label", copy.mapAria);
-    if (els.mapPickText) els.mapPickText.textContent = copy.mapPickText;
-    if (els.mapPickCancel) els.mapPickCancel.textContent = copy.mapPickCancel;
-    if (els.mapLegend) els.mapLegend.setAttribute("aria-label", copy.legendAria);
+    els.mapLegend.setAttribute("aria-label", copy.legendAria);
     els.legendHigh.textContent = copy.legendHigh;
     els.legendMedium.textContent = copy.legendMedium;
     els.legendLow.textContent = copy.legendLow;
-    if (els.legendPending) els.legendPending.textContent = copy.legendPending;
-
-    if (els.timelineCard) els.timelineCard.setAttribute("aria-label", copy.timelineAria);
-    if (els.timelineKicker) els.timelineKicker.textContent = copy.timelineKicker;
-    if (els.timelineHeading) els.timelineHeading.textContent = copy.timelineHeading;
-    if (els.eraSliderLabel) els.eraSliderLabel.textContent = copy.timelineSliderLabel;
-    if (els.eraWaterLabel) els.eraWaterLabel.textContent = copy.eraWaterLabel;
-    if (els.eraRiskLabel) els.eraRiskLabel.textContent = copy.eraRiskLabel;
-    if (els.eraSub1960) els.eraSub1960.textContent = copy.eraTicks[1960];
-    if (els.eraSub1990) els.eraSub1990.textContent = copy.eraTicks[1990];
-    if (els.eraSub2026) els.eraSub2026.textContent = copy.eraTicks[2026];
+    els.legendPending.textContent = copy.legendPending;
 
     els.reportPanel.setAttribute("aria-label", copy.panelAria);
     els.panelHeading.textContent = copy.panelHeading;
-    if (els.panelStatusChip) els.panelStatusChip.textContent = copy.demoArchive;
+    els.reportPanelClose.setAttribute("aria-label", copy.panelCloseAria);
+
+    els.timelineCard.setAttribute("aria-label", copy.timelineAria);
+    els.timelineKicker.textContent = copy.timelineKicker;
+    els.eraWaterLabel.textContent = copy.eraWaterLabel;
+    els.eraRiskLabel.textContent = copy.eraRiskLabel;
+    els.eraSliderLabel.textContent = copy.timelineSliderLabel;
 
     els.emptyTitle.textContent = copy.emptyTitle;
     els.emptyDesc.textContent = copy.emptyDesc;
     els.emptyResetBtn.textContent = copy.emptyBtn;
-    if (els.errorTitle) els.errorTitle.textContent = copy.errorTitle;
-    if (els.errorDesc) els.errorDesc.textContent = copy.errorDesc;
+    els.errorTitle.textContent = copy.errorTitle;
+    els.errorDesc.textContent = copy.errorDesc;
 
-    // Report a Past Danger Form
-    if (els.reportFormKicker) els.reportFormKicker.textContent = copy.reportFormKicker;
-    if (els.reportFormHeading) els.reportFormHeading.textContent = copy.reportFormHeading;
-    if (els.reportFormDesc) {
-      els.reportFormDesc.innerHTML = `${escapeHtml(copy.reportFormDescLead)}<strong>${escapeHtml(copy.pendingVerification)}</strong>${escapeHtml(copy.reportFormDescTail)}`;
-    }
-    if (els.reportFormBadge) els.reportFormBadge.textContent = copy.pendingVerification;
-    if (els.lblReportTitle) els.lblReportTitle.textContent = copy.lblReportTitle;
-    if (els.reportTitleInput) els.reportTitleInput.placeholder = copy.phReportTitle;
-    if (els.lblReportCity) els.lblReportCity.textContent = copy.lblReportCity;
-    if (els.reportCityInput) els.reportCityInput.placeholder = copy.phReportCity;
-    if (els.lblReportCategory) els.lblReportCategory.textContent = copy.lblReportCategory;
+    els.heroBadgeText.textContent = copy.heroBadge;
+    els.heroTitle.innerHTML = `${escapeHtml(copy.heroTitlePrefix)}<span class="highlight">${escapeHtml(copy.heroTitleHighlight)}</span>`;
+    els.heroSubtitle.textContent = copy.heroSubtitle;
+    els.statLabelMapped.textContent = copy.statMapped;
+    els.statLabelWarnings.textContent = copy.statWarnings;
+    els.statLabelReports.textContent = copy.statReports;
+
+    els.reportFormKicker.textContent = copy.reportFormKicker;
+    els.reportFormHeading.textContent = copy.reportFormHeading;
+    els.reportFormDesc.innerHTML = `${escapeHtml(copy.reportFormDescLead)}<strong>${escapeHtml(copy.pendingVerification)}</strong>${escapeHtml(copy.reportFormDescTail)}`;
+    els.reportFormBadge.textContent = copy.pendingVerification;
+    els.lblReportTitle.textContent = copy.lblReportTitle;
+    els.reportTitleInput.placeholder = copy.phReportTitle;
+    els.lblReportCity.textContent = copy.lblReportCity;
+    els.reportCityInput.placeholder = copy.phReportCity;
+    els.lblReportCategory.textContent = copy.lblReportCategory;
     renderCategorySelectOptions();
-    if (els.lblReportYear) els.lblReportYear.textContent = copy.lblReportYear;
-    if (els.reportYearInput) els.reportYearInput.placeholder = copy.phReportYear;
-    if (els.lblReportCoords) els.lblReportCoords.textContent = copy.lblReportCoords;
-    if (els.pickOnMapLabel) {
-      els.pickOnMapLabel.textContent = state.isPickingLocation
-        ? copy.pickingOnMap
-        : copy.pickOnMap;
-    }
-    if (els.lblReportLat) els.lblReportLat.textContent = copy.lblReportLat;
-    if (els.reportLatInput) els.reportLatInput.placeholder = copy.phReportLat;
-    if (els.lblReportLng) els.lblReportLng.textContent = copy.lblReportLng;
-    if (els.reportLngInput) els.reportLngInput.placeholder = copy.phReportLng;
-    if (els.lblReportSummary) els.lblReportSummary.textContent = copy.lblReportSummary;
-    if (els.reportSummaryInput) els.reportSummaryInput.placeholder = copy.phReportSummary;
-    if (els.reportSubmitBtn) els.reportSubmitBtn.textContent = copy.reportSubmitBtn;
-    if (els.reportResetBtn) els.reportResetBtn.textContent = copy.reportResetBtn;
-    if (els.submittedHeading) els.submittedHeading.textContent = copy.submittedHeading;
-    if (els.submittedHint) els.submittedHint.textContent = copy.submittedHint;
+    els.lblReportYear.textContent = copy.lblReportYear;
+    els.reportYearInput.placeholder = copy.phReportYear;
+    els.lblReportCoords.textContent = copy.lblReportCoords;
+    els.pickOnMapLabel.textContent = state.isPickingLocation
+      ? copy.pickingOnMap
+      : copy.pickOnMap;
+    els.lblReportLat.textContent = copy.lblReportLat;
+    els.reportLatInput.placeholder = copy.phReportLat;
+    els.lblReportLng.textContent = copy.lblReportLng;
+    els.reportLngInput.placeholder = copy.phReportLng;
+    els.lblReportSummary.textContent = copy.lblReportSummary;
+    els.reportSummaryInput.placeholder = copy.phReportSummary;
+    els.reportSubmitBtn.textContent = copy.reportSubmitBtn;
+    els.reportResetBtn.textContent = copy.reportResetBtn;
+    els.submittedHeading.textContent = copy.submittedHeading;
+    els.submittedHint.textContent = copy.submittedHint;
 
-    // Forgotten Warnings Library
-    if (els.libraryKicker) els.libraryKicker.textContent = copy.libraryKicker;
-    if (els.libraryHeading) els.libraryHeading.textContent = copy.libraryHeading;
-    if (els.libraryDesc) els.libraryDesc.textContent = copy.libraryDesc;
+    els.libraryKicker.textContent = copy.libraryKicker;
+    els.libraryHeading.textContent = copy.libraryHeading;
+    els.libraryDesc.textContent = copy.libraryDesc;
 
-    if (els.footerDisclaimer) {
-      els.footerDisclaimer.innerHTML = `<strong>${escapeHtml(copy.footerDisclaimerLead)}</strong> ${escapeHtml(copy.footerDisclaimerBody)}`;
-    }
-    if (els.footerMeta) {
-      els.footerMeta.innerHTML = `${escapeHtml(copy.footerMetaPrefix)}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>${escapeHtml(copy.footerMetaSuffix)}`;
-    }
+    els.footerDisclaimer.innerHTML = `<strong>${escapeHtml(copy.footerDisclaimerLead)}</strong> ${escapeHtml(copy.footerDisclaimerBody)}`;
+    els.footerMeta.innerHTML = `${escapeHtml(copy.footerMetaPrefix)}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>${escapeHtml(copy.footerMetaMid)}<a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>`;
   }
 
   function renderAll() {
@@ -1750,6 +1914,7 @@
     renderSubmittedReports();
     renderLibrary();
     renderLocationBanner();
+    setReportPanelOpen(state.panelOpen);
   }
 
   /* ---------- Search Suggestions ---------- */
@@ -1775,15 +1940,13 @@
         .map((entry, idx) => {
           const loc = getLocalizedEntry(entry);
           const catLabel = copy.categories[entry.category] || entry.category;
-          const color = RISK_COLORS[entry.riskLevel] || RISK_COLORS.medium;
+          const color = entry.isUserReport
+            ? RISK_COLORS.pending.solid
+            : (RISK_COLORS[entry.riskLevel] || RISK_COLORS.medium).solid;
           const isFocused = idx === state.dropdownFocusIndex;
           return `
             <li role="option" aria-selected="${isFocused ? "true" : "false"}">
-              <button
-                type="button"
-                class="search-result-item ${isFocused ? "is-focused" : ""}"
-                data-search-id="${escapeHtml(entry.id)}"
-              >
+              <button type="button" class="search-result-item ${isFocused ? "is-focused" : ""}" data-search-id="${escapeHtml(entry.id)}">
                 <span class="search-result-main">
                   <span class="search-result-dot" style="background:${color};"></span>
                   <span>
@@ -1791,7 +1954,7 @@
                     <div class="search-result-meta">${escapeHtml(loc.city)} &bull; ${escapeHtml(catLabel)}</div>
                   </span>
                 </span>
-                <span class="search-result-score risk-${escapeHtml(entry.riskLevel)}">${escapeHtml(entry.riskScore)}/10</span>
+                <span class="search-result-score ${entry.isUserReport ? "tag-pending" : `risk-${escapeHtml(entry.riskLevel)}`}">${escapeHtml(entry.isUserReport ? "P" : `${entry.riskScore}/10`)}</span>
               </button>
             </li>
           `;
@@ -1809,16 +1972,10 @@
     state.dropdownFocusIndex = -1;
   }
 
-  /* ---------- Form Submission & Actions ---------- */
+  /* ---------- Actions ---------- */
   function showFormError(msg) {
-    if (!els.reportFormError) return;
-    if (!msg) {
-      els.reportFormError.textContent = "";
-      els.reportFormError.hidden = true;
-    } else {
-      els.reportFormError.textContent = msg;
-      els.reportFormError.hidden = false;
-    }
+    els.reportFormError.textContent = msg || "";
+    els.reportFormError.hidden = !msg;
   }
 
   function handleReportSubmit(e) {
@@ -1826,15 +1983,15 @@
     const copy = t();
     showFormError("");
 
-    const title = (els.reportTitleInput.value || "").trim();
-    const city = (els.reportCityInput.value || "").trim();
+    const title = els.reportTitleInput.value.trim();
+    const city = els.reportCityInput.value.trim();
     const category = els.reportCategoryInput.value;
     const yearRaw = Number(els.reportYearInput.value);
     const latRaw = els.reportLatInput.value.trim();
     const lngRaw = els.reportLngInput.value.trim();
     const lat = Number(latRaw);
     const lng = Number(lngRaw);
-    const summary = (els.reportSummaryInput.value || "").trim();
+    const summary = els.reportSummaryInput.value.trim();
 
     if (!title || !city || !summary || !REPORT_CATEGORIES.includes(category)) {
       showFormError(copy.errRequired);
@@ -1858,9 +2015,8 @@
       return;
     }
 
-    const nextId = `UR-${String(Date.now()).slice(-5)}`;
     const newEntry = {
-      id: nextId,
+      id: `UR-${String(Date.now()).slice(-5)}`,
       title,
       city,
       district: "",
@@ -1878,27 +2034,24 @@
     };
 
     state.userReports.push(newEntry);
-    saveUserReports(state.userReports);
+    writeStorage(USER_REPORTS_KEY, state.userReports);
     setPickingMode(false);
     clearDraftMarker();
-
     els.dangerReportForm.reset();
     renderCategorySelectOptions();
 
-    // Ensure new report is visible immediately regardless of prior filter/search
     state.category = "All";
     state.query = "";
+    state.panelMode = "all";
+    state.selectedId = newEntry.id;
+    state.panelOpen = true;
     els.searchInput.value = "";
     els.searchClear.hidden = true;
-    state.selectedId = newEntry.id;
+    setActiveNav("reports");
     renderAll();
 
-    if (map) {
-      map.flyTo([newEntry.lat, newEntry.lng], 12, { duration: 0.75 });
-    }
-    if (els.mapCard) {
-      els.mapCard.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    if (map) map.flyTo([newEntry.lat, newEntry.lng], 12, { duration: 0.75 });
+    els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
     showToast(copy.toastReportSaved, 4200);
   }
 
@@ -1910,9 +2063,25 @@
       state.selectedId = null;
     }
     state.userReports.splice(idx, 1);
-    saveUserReports(state.userReports);
+    writeStorage(USER_REPORTS_KEY, state.userReports);
+    state.bookmarks = state.bookmarks.filter((bid) => bid !== id);
+    writeStorage(BOOKMARKS_KEY, state.bookmarks);
     renderAll();
     showToast(t().toastReportRemoved, 3000);
+  }
+
+  function toggleBookmark(id) {
+    const idx = state.bookmarks.indexOf(id);
+    if (idx === -1) {
+      state.bookmarks.push(id);
+      showToast(t().toastBookmarkAdded, 2200);
+    } else {
+      state.bookmarks.splice(idx, 1);
+      showToast(t().toastBookmarkRemoved, 2200);
+    }
+    writeStorage(BOOKMARKS_KEY, state.bookmarks);
+    renderStats(getFilteredData());
+    renderReportPanel(getFilteredData());
   }
 
   function setEraByIndex(index) {
@@ -1928,52 +2097,49 @@
   }
 
   function selectEntry(id, options = {}) {
-    const { zoom = true, scrollPanel = false, scrollToMap = false } = options;
+    const { zoom = true, scrollToMap = false } = options;
     const entry = getAllData().find((item) => item.id === id);
     if (!entry) return;
 
-    if (state.selectedId !== id) {
-      stopSpeech();
-    }
-
+    if (state.selectedId !== id) stopSpeech();
     if (state.category !== "All" && entry.category !== state.category) {
       state.category = "All";
     }
 
     state.selectedId = id;
+    state.panelMode = "all";
+    state.panelOpen = true;
+    setFilterPopoverOpen(false);
+    setActiveNav("reports");
     renderAll();
 
     if (zoom && map) {
-      const targetZoom = Math.max(map.getZoom(), 12);
-      map.flyTo([entry.lat, entry.lng], Math.min(targetZoom, 13), {
-        duration: 0.75
-      });
+      const targetZoom = Math.max(map.getZoom(), 11);
+      map.flyTo([entry.lat, entry.lng], Math.min(targetZoom, 13), { duration: 0.72 });
     }
-
-    if (scrollToMap && els.mapCard) {
-      els.mapCard.scrollIntoView({ behavior: "smooth", block: "center" });
-    } else if (scrollPanel && window.innerWidth <= 1120) {
-      els.reportPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (els.reportBody) {
-      els.reportBody.scrollTop = 0;
+    if (scrollToMap) {
+      els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    if (els.reportBody) els.reportBody.scrollTop = 0;
   }
 
   function resetAll() {
     stopSpeech();
     setPickingMode(false);
+    setFilterPopoverOpen(false);
     clearDraftMarker();
     state.category = "All";
     state.query = "";
     state.selectedId = null;
+    state.panelMode = "all";
+    state.panelOpen = false;
     state.eraYear = 2026;
     els.searchInput.value = "";
     closeSearchDropdown();
     els.searchClear.hidden = true;
+    setActiveNav("map");
     renderAll();
-    if (map) {
-      map.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.65 });
-    }
+    if (map) map.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.65 });
   }
 
   function stepSelectedZone(direction) {
@@ -1994,14 +2160,11 @@
     }
 
     els.locateBtn.classList.add("is-loading");
-    els.locateLabel.textContent = copy.locating;
-
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude, accuracy } = position.coords;
         const currentCopy = t();
         els.locateBtn.classList.remove("is-loading");
-        els.locateLabel.textContent = currentCopy.locate;
 
         if (map) {
           if (userMarker) map.removeLayer(userMarker);
@@ -2009,9 +2172,9 @@
 
           userCircle = L.circle([latitude, longitude], {
             radius: Math.min(accuracy || 150, 2500),
-            color: "#38bdf8",
-            fillColor: "#38bdf8",
-            fillOpacity: 0.12,
+            color: "#2563EB",
+            fillColor: "#3B82F6",
+            fillOpacity: 0.14,
             weight: 1.5
           }).addTo(map);
 
@@ -2029,7 +2192,7 @@
             })
             .addTo(map);
 
-          map.flyTo([latitude, longitude], 11, { duration: 0.85 });
+          map.flyTo([latitude, longitude], 11, { duration: 0.8 });
         }
 
         let nearest = null;
@@ -2061,11 +2224,9 @@
       (error) => {
         const currentCopy = t();
         els.locateBtn.classList.remove("is-loading");
-        els.locateLabel.textContent = currentCopy.locate;
         const kind = error.code === error.PERMISSION_DENIED ? "denied" : "failed";
-        const msg = kind === "denied" ? currentCopy.toastGeoDenied : currentCopy.toastGeoFailed;
         setLocationNotice({ type: "error", kind });
-        showToast(msg, 4500);
+        showToast(kind === "denied" ? currentCopy.toastGeoDenied : currentCopy.toastGeoFailed, 4500);
       },
       { enableHighAccuracy: false, timeout: 9000, maximumAge: 60000 }
     );
@@ -2076,7 +2237,6 @@
     if (!entry) return;
     const text = `${entry.lat.toFixed(4)}, ${entry.lng.toFixed(4)}`;
     const btn = document.getElementById("copy-coords-btn");
-
     const markCopied = () => {
       if (btn) {
         btn.textContent = t().copied;
@@ -2086,7 +2246,6 @@
       }
       showToast(t().toastCopied(text), 2400);
     };
-
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(markCopied).catch(() => {
         showToast(t().toastCoordsFallback(text), 3200);
@@ -2098,11 +2257,125 @@
 
   /* ---------- Event Listeners ---------- */
   function bindEvents() {
+    // Brand reset
     els.brandReset.addEventListener("click", (e) => {
       e.preventDefault();
       resetAll();
+      setMobileNavOpen(false);
+    });
+    els.mobileBrandReset.addEventListener("click", (e) => {
+      e.preventDefault();
+      resetAll();
+      setMobileNavOpen(false);
     });
 
+    // Desktop sidebar collapse toggle (« / »)
+    els.sidebarCollapseBtn.addEventListener("click", () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      els.appShell.classList.toggle("is-sidebar-collapsed", state.sidebarCollapsed);
+      updateCollapseBtnCopy();
+      setTimeout(() => map && map.invalidateSize(), 260);
+    });
+
+    // Mobile drawer controls
+    els.mobileMenuBtn.addEventListener("click", () => setMobileNavOpen(true));
+    els.sidebarMobileClose.addEventListener("click", () => setMobileNavOpen(false));
+    els.sidebarBackdrop.addEventListener("click", () => setMobileNavOpen(false));
+    els.mobileSearchBtn.addEventListener("click", () => {
+      setMobileNavOpen(true);
+      setSidebarSearchOpen(true, true);
+    });
+
+    // Sidebar "+ Report Danger" action
+    els.sidebarReportBtn.addEventListener("click", () => {
+      setMobileNavOpen(false);
+      els.reportDangerSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => els.reportTitleInput.focus(), 420);
+    });
+
+    // Sidebar Search toggle
+    els.sidebarSearchToggle.addEventListener("click", () => {
+      const opening = els.sidebarSearchWrap.hidden || state.sidebarCollapsed;
+      setSidebarSearchOpen(opening, opening);
+    });
+
+    // Sidebar Navigation Links
+    els.navMap.addEventListener("click", () => {
+      setActiveNav("map");
+      setReportPanelOpen(false);
+      setMobileNavOpen(false);
+      els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    els.navReports.addEventListener("click", () => {
+      setActiveNav("reports");
+      state.panelMode = "all";
+      state.selectedId = null;
+      setReportPanelOpen(true);
+      setFilterPopoverOpen(false);
+      setMobileNavOpen(false);
+      renderReportPanel(getFilteredData());
+      els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    els.navTimeline.addEventListener("click", () => {
+      setActiveNav("timeline");
+      setMobileNavOpen(false);
+      els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      els.timelineCard.classList.add("is-highlighted");
+      setTimeout(() => els.timelineCard.classList.remove("is-highlighted"), 1600);
+    });
+
+    els.navLibrary.addEventListener("click", () => {
+      setActiveNav("library");
+      setMobileNavOpen(false);
+      els.warningsLibrarySection.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    els.navSaved.addEventListener("click", () => {
+      setActiveNav("saved");
+      state.panelMode = "saved";
+      state.selectedId = null;
+      setReportPanelOpen(true);
+      setFilterPopoverOpen(false);
+      setMobileNavOpen(false);
+      renderReportPanel(getFilteredData());
+      els.mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    els.sidebarLegendBtn.addEventListener("click", () => {
+      setLegendVisible(!state.legendVisible);
+      setMobileNavOpen(false);
+    });
+
+    // Floating Dark Top-Right Toolbar
+    els.toolbarLayersBtn.addEventListener("click", () => {
+      const next = state.basemap === "light" ? "osm" : "light";
+      setBasemap(next);
+      showToast(next === "osm" ? t().toastBasemapOsm : t().toastBasemapLight, 2600);
+    });
+
+    els.toolbarFilterBtn.addEventListener("click", () => {
+      const next = !state.filterPopoverOpen;
+      if (next) setReportPanelOpen(false);
+      setFilterPopoverOpen(next);
+    });
+
+    els.locateBtn.addEventListener("click", handleLocateUser);
+    els.locationBannerClose.addEventListener("click", () => setLocationNotice(null));
+
+    els.toolbarLegendBtn.addEventListener("click", () => {
+      setLegendVisible(!state.legendVisible);
+    });
+
+    // Report panel close button
+    els.reportPanelClose.addEventListener("click", () => {
+      stopSpeech();
+      setReportPanelOpen(false);
+      setActiveNav("map");
+    });
+
+    // Category filter chips
     els.categoryChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip[data-category]");
       if (!btn) return;
@@ -2114,21 +2387,14 @@
       if (filtered.length > 0) fitMapToEntries(filtered, 11);
     });
 
-    if (els.eraSlider) {
-      els.eraSlider.addEventListener("input", () => {
-        setEraByIndex(els.eraSlider.value);
-      });
-    }
+    // Timeline slider & ticks
+    els.eraSlider.addEventListener("input", () => setEraByIndex(els.eraSlider.value));
+    els.timelineCard.addEventListener("click", (e) => {
+      const tick = e.target.closest(".era-tick[data-era-index]");
+      if (tick) setEraByIndex(tick.dataset.eraIndex);
+    });
 
-    if (els.timelineCard) {
-      els.timelineCard.addEventListener("click", (e) => {
-        const tick = e.target.closest(".era-tick[data-era-index]");
-        if (!tick) return;
-        setEraByIndex(tick.dataset.eraIndex);
-      });
-    }
-
-    // Search
+    // Search input
     els.searchInput.addEventListener("input", () => {
       state.query = els.searchInput.value;
       state.dropdownFocusIndex = -1;
@@ -2156,15 +2422,17 @@
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (items.length > 0) {
-          const targetIdx = state.dropdownFocusIndex >= 0 ? state.dropdownFocusIndex : 0;
-          const targetId = items[targetIdx].dataset.searchId;
+          const idx = state.dropdownFocusIndex >= 0 ? state.dropdownFocusIndex : 0;
+          const id = items[idx].dataset.searchId;
           closeSearchDropdown();
-          selectEntry(targetId, { zoom: true, scrollPanel: true });
+          setMobileNavOpen(false);
+          selectEntry(id, { zoom: true, scrollToMap: true });
         } else {
           const filtered = getFilteredData();
           if (filtered.length === 1) {
             closeSearchDropdown();
-            selectEntry(filtered[0].id, { zoom: true, scrollPanel: true });
+            setMobileNavOpen(false);
+            selectEntry(filtered[0].id, { zoom: true, scrollToMap: true });
           } else if (filtered.length > 1) {
             closeSearchDropdown();
             fitMapToEntries(filtered, 11);
@@ -2188,36 +2456,39 @@
     els.searchResults.addEventListener("click", (e) => {
       const btn = e.target.closest(".search-result-item[data-search-id]");
       if (!btn) return;
-      const id = btn.dataset.searchId;
       closeSearchDropdown();
-      selectEntry(id, { zoom: true, scrollPanel: true });
+      setMobileNavOpen(false);
+      selectEntry(btn.dataset.searchId, { zoom: true, scrollToMap: true });
     });
 
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-wrapper")) {
-        closeSearchDropdown();
+      if (!e.target.closest(".search-wrapper")) closeSearchDropdown();
+      if (
+        state.filterPopoverOpen &&
+        !e.target.closest("#filter-popover") &&
+        !e.target.closest("#toolbar-filter-btn")
+      ) {
+        setFilterPopoverOpen(false);
       }
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.isPickingLocation) {
-        setPickingMode(false);
+      if (e.key === "Escape") {
+        if (state.isPickingLocation) setPickingMode(false);
+        if (state.filterPopoverOpen) setFilterPopoverOpen(false);
+        if (els.appShell.classList.contains("is-mobile-nav-open")) setMobileNavOpen(false);
       }
     });
 
     els.resetViewBtn.addEventListener("click", resetAll);
     els.clearFiltersBtn.addEventListener("click", resetAll);
     els.emptyResetBtn.addEventListener("click", resetAll);
-    els.locateBtn.addEventListener("click", handleLocateUser);
-    if (els.locationBannerClose) {
-      els.locationBannerClose.addEventListener("click", () => setLocationNotice(null));
-    }
 
     // Language toggle
     els.langToggle.addEventListener("click", () => {
       stopSpeech();
       state.lang = state.lang === "en" ? "ta" : "en";
-      saveLang(state.lang);
+      writeStorage(LANG_STORAGE_KEY, state.lang);
       showFormError("");
       applyStaticTranslations();
       renderAll();
@@ -2226,39 +2497,30 @@
       showToast(state.lang === "ta" ? t().toastSwitchedTa : t().toastSwitchedEn, 2800);
     });
 
-    // Report a Past Danger Form events
-    if (els.pickOnMapBtn) {
-      els.pickOnMapBtn.addEventListener("click", () => {
-        setPickingMode(!state.isPickingLocation, { scrollToMap: !state.isPickingLocation });
-      });
-    }
-    if (els.mapPickCancel) {
-      els.mapPickCancel.addEventListener("click", () => setPickingMode(false));
-    }
-    if (els.dangerReportForm) {
-      els.dangerReportForm.addEventListener("submit", handleReportSubmit);
-      els.dangerReportForm.addEventListener("reset", () => {
-        showFormError("");
-        setPickingMode(false);
-        clearDraftMarker();
-        setTimeout(renderCategorySelectOptions, 0);
-      });
-    }
-    if (els.submittedList) {
-      els.submittedList.addEventListener("click", (e) => {
-        const viewBtn = e.target.closest("[data-view-report]");
-        if (viewBtn) {
-          selectEntry(viewBtn.dataset.viewReport, { zoom: true, scrollToMap: true });
-          return;
-        }
-        const delBtn = e.target.closest("[data-delete-report]");
-        if (delBtn) {
-          deleteUserReport(delBtn.dataset.deleteReport);
-        }
-      });
-    }
+    // Report a Past Danger Form
+    els.pickOnMapBtn.addEventListener("click", () => {
+      setPickingMode(!state.isPickingLocation, { scrollToMap: !state.isPickingLocation });
+    });
+    els.mapPickCancel.addEventListener("click", () => setPickingMode(false));
+    els.dangerReportForm.addEventListener("submit", handleReportSubmit);
+    els.dangerReportForm.addEventListener("reset", () => {
+      showFormError("");
+      setPickingMode(false);
+      clearDraftMarker();
+      setTimeout(renderCategorySelectOptions, 0);
+    });
 
-    // Report panel delegated events
+    els.submittedList.addEventListener("click", (e) => {
+      const viewBtn = e.target.closest("[data-view-report]");
+      if (viewBtn) {
+        selectEntry(viewBtn.dataset.viewReport, { zoom: true, scrollToMap: true });
+        return;
+      }
+      const delBtn = e.target.closest("[data-delete-report]");
+      if (delBtn) deleteUserReport(delBtn.dataset.deleteReport);
+    });
+
+    // Report Panel Delegated Events
     els.reportBody.addEventListener("click", (e) => {
       const listItem = e.target.closest(".zone-item[data-select-id]");
       if (listItem) {
@@ -2268,9 +2530,11 @@
       if (e.target.closest("#back-to-overview")) {
         stopSpeech();
         state.selectedId = null;
-        renderAll();
-        const filtered = getFilteredData();
-        if (filtered.length > 0) fitMapToEntries(filtered, 11);
+        renderReportPanel(getFilteredData());
+        return;
+      }
+      if (e.target.closest("#bookmark-zone-btn")) {
+        if (state.selectedId) toggleBookmark(state.selectedId);
         return;
       }
       if (e.target.closest("#prev-zone-btn")) {
@@ -2291,14 +2555,10 @@
       }
       if (e.target.closest("#zoom-pin-btn")) {
         const entry = getAllData().find((item) => item.id === state.selectedId);
-        if (entry && map) {
-          map.flyTo([entry.lat, entry.lng], 14, { duration: 0.7 });
-        }
+        if (entry && map) map.flyTo([entry.lat, entry.lng], 14, { duration: 0.7 });
         return;
       }
-      if (e.target.closest("#copy-coords-btn")) {
-        copySelectedCoords();
-      }
+      if (e.target.closest("#copy-coords-btn")) copySelectedCoords();
     });
 
     window.addEventListener("beforeunload", stopSpeech);
@@ -2320,7 +2580,7 @@
       setTimeout(() => {
         map.invalidateSize();
         fitMapToEntries(all, 8);
-      }, 80);
+      }, 90);
     }
   }
 
