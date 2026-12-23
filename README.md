@@ -13,8 +13,8 @@ NinaivuMap is a clean, minimalist light-mode civic-tech map dashboard (inspired 
   - Orange-red NinaivuMap emblem, `Demo` badge, live mapped zone count, `+ Report Danger` action button, and expandable sidebar search with bilingual autocomplete.
   - Navigation links: **Map Overview**, **Risk Reports**, **Timeline**, **Warnings Library**, and **Saved / Bookmarks**.
   - Pinned bottom utility controls: **Legend & Info**, **EN | தமிழ்** toggle, and a transparent **Demo Archive Data** note.
-- **Minimalist Light-Mode Map & Halo Markers (Leaflet.js + CartoDB Positron / OSM):**
-  - Desaturated **CartoDB Positron** light tiles by default, switchable to **Detailed OpenStreetMap** from the floating toolbar.
+- **Minimalist Light-Mode Map & Halo Markers (Leaflet.js + OpenStreetMap):**
+  - Uses free **OpenStreetMap** tiles (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) styled with a CSS grayscale filter (`.map-minimal-tiles .leaflet-tile-pane`) by default, toggleable to full-color **Detailed OpenStreetMap** from the floating toolbar.
   - Soft-halo circular numeric `L.divIcon` markers showing each zone's `riskScore` (`1–10`) or `P` for pending community reports:
     - **Red (`#EF4444`):** High Risk
     - **Amber (`#F59E0B`):** Medium Risk
@@ -39,7 +39,7 @@ NinaivuMap is a clean, minimalist light-mode civic-tech map dashboard (inspired 
 ## Tech Stack
 
 - **HTML5, CSS3, Vanilla JavaScript** (no framework or build step)
-- **[Leaflet.js 1.9.4](https://leafletjs.com/)** (CDN) + **CartoDB Positron** / **OpenStreetMap** tiles
+- **[Leaflet.js 1.9.4](https://leafletjs.com/)** (CDN) + **OpenStreetMap** tiles (styled with CSS grayscale filter)
 - **Google Fonts:** `Inter` & `Noto Sans Tamil`
 - **Browser APIs:** `localStorage`, Geolocation API, Web Speech API (`speechSynthesis`), Clipboard API
 
@@ -68,7 +68,7 @@ python -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
-> Note: Internet access is required to fetch Leaflet.js, Google Fonts (`Inter` & `Noto Sans Tamil`), CartoDB Positron, and OpenStreetMap tiles. Tamil voice playback depends on having a `ta-IN` speech voice installed on your device/browser.
+> Note: Internet access is required to fetch Leaflet.js, Google Fonts (`Inter` & `Noto Sans Tamil`), and OpenStreetMap tiles. Tamil voice playback depends on having a `ta-IN` speech voice installed on your device/browser.
 
 ---
 

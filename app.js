@@ -1,6 +1,6 @@
 /* ============================================================================
    NinaivuMap — Application Logic (Light Minimalist Map Dashboard)
-   Vanilla JS + Leaflet.js + CartoDB Positron / OSM + EN/தமிழ் + Timeline + Speech
+   Vanilla JS + Leaflet.js + OpenStreetMap (Minimal Light CSS) + EN/தமிழ் + Timeline + Speech
    ============================================================================ */
 
 (function () {
@@ -31,24 +31,10 @@
     pending: { solid: "#6366F1", halo: "rgba(99, 102, 241, 0.22)" }
   };
 
-  const BASEMAPS = {
-    light: {
-      url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      options: {
-        maxZoom: 20,
-        subdomains: "abcd",
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-      }
-    },
-    osm: {
-      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      options: {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }
-    }
+  const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const OSM_TILE_OPTIONS = {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap contributors"
   };
 
   const DEFAULT_CENTER = [10.85, 78.55];
@@ -320,7 +306,7 @@
       toastPickDone: (lat, lng) => `Coordinates selected: ${lat}, ${lng}`,
       toastBookmarkAdded: "Added to Saved / Bookmarks.",
       toastBookmarkRemoved: "Removed from Saved / Bookmarks.",
-      toastBasemapLight: "Switched to Minimal Light map (CartoDB Positron).",
+      toastBasemapLight: "Switched to Minimal Light map style (grayscale OpenStreetMap).",
       toastBasemapOsm: "Switched to Detailed OpenStreetMap layer.",
       userDefaultChecklist: [
         "Confirm historical boundary records and older satellite imagery for this reported site.",
@@ -338,8 +324,7 @@
       footerDisclaimerLead: "Demo Data Notice:",
       footerDisclaimerBody:
         "All demo entries, locations, historical summaries, timeline notes, risk scores, and tally counts displayed in NinaivuMap are illustrative demo data created for prototype demonstration only. User-submitted reports are saved only in local browser storage as Pending Verification. Nothing here is official government or construction advice.",
-      footerMetaPrefix: "NinaivuMap • Civic Memory Prototype • Map data © ",
-      footerMetaMid: " & ",
+      footerMetaPrefix: "NinaivuMap • Civic Memory Prototype • Map data © OpenStreetMap contributors",
       userLocationTooltip: "Your Location",
       toastSwitchedEn: "Switched interface, timeline, report form, and all cards to English.",
       toastSpeechUnsupported: "Audio playback is not supported in this browser.",
@@ -549,7 +534,7 @@
       toastPickDone: (lat, lng) => `ஆயங்கள் தேர்வு செய்யப்பட்டன: ${lat}, ${lng}`,
       toastBookmarkAdded: "சேமித்தவை பட்டியலில் சேர்க்கப்பட்டது.",
       toastBookmarkRemoved: "சேமித்தவை பட்டியலிலிருந்து நீக்கப்பட்டது.",
-      toastBasemapLight: "எளிய ஒளி வரைபடத்திற்கு (CartoDB Positron) மாற்றப்பட்டது.",
+      toastBasemapLight: "எளிய ஒளி வரைபட வடிவத்திற்கு (OpenStreetMap) மாற்றப்பட்டது.",
       toastBasemapOsm: "விரிவான OpenStreetMap அடுக்கிற்கு மாற்றப்பட்டது.",
       userDefaultChecklist: [
         "இந்தப் பகுதிக்குரிய பழைய எல்லை ஆவணங்கள் மற்றும் முந்தைய செயற்கைக்கோள் படங்களைச் சரிபார்க்கவும்.",
@@ -567,8 +552,7 @@
       footerDisclaimerLead: "மாதிரி தரவு அறிவிப்பு:",
       footerDisclaimerBody:
         "NinaivuMap-இல் காட்டப்படும் அனைத்து மாதிரிப் பதிவுகள், இடங்கள், வரலாற்றுச் சுருக்கங்கள், காலவரிசைக் குறிப்புகள், அபாய மதிப்பெண்கள் மற்றும் எண்ணிக்கைகள் மாதிரி முன்னோட்டத்திற்காக மட்டுமே உருவாக்கப்பட்டவை. பயனர் பதிவுகள் 'சரிபார்ப்பு நிலுவையில்' என உலாவியின் உள்ளூர் சேமிப்பில் மட்டுமே வைக்கப்படுகின்றன. இவை அதிகாரப்பூர்வ அரசு ஆலோசனைகள் அல்ல.",
-      footerMetaPrefix: "NinaivuMap • குடிமக்கள் நினைவு மாதிரி • வரைபடத் தரவு © ",
-      footerMetaMid: " & ",
+      footerMetaPrefix: "NinaivuMap • குடிமக்கள் நினைவு மாதிரி • வரைபடத் தரவு © OpenStreetMap பங்களிப்பாளர்கள்",
       userLocationTooltip: "உங்கள் இருப்பிடம்",
       toastSwitchedTa: "இடைமுகம், காலவரிசை, படிவம் மற்றும் அனைத்து அட்டைகளும் தமிழுக்கு மாற்றப்பட்டன.",
       toastSpeechUnsupported: "இந்த உலாவியில் ஒலி வாசிப்பு (Speech) வசதி ஆதரிக்கப்படவில்லை.",
@@ -1238,6 +1222,7 @@
   function setBasemap(mode) {
     state.basemap = mode === "osm" ? "osm" : "light";
     els.mapCard.dataset.basemap = state.basemap;
+    els.mapContainer.classList.toggle("map-minimal-tiles", state.basemap === "light");
     if (els.basemapStatusText) {
       els.basemapStatusText.textContent =
         state.basemap === "osm" ? t().basemapOsm : t().basemapLight;
@@ -1247,10 +1232,10 @@
       state.basemap === "osm" ? "true" : "false"
     );
     if (!map) return;
-    if (baseTileLayer) map.removeLayer(baseTileLayer);
-    const cfg = BASEMAPS[state.basemap];
-    baseTileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
-    baseTileLayer.bringToBack();
+    if (!baseTileLayer) {
+      baseTileLayer = L.tileLayer(OSM_TILE_URL, OSM_TILE_OPTIONS).addTo(map);
+      baseTileLayer.bringToBack();
+    }
   }
 
   function createHaloIcon(entry, isSelected) {
@@ -1895,7 +1880,7 @@
     els.libraryDesc.textContent = copy.libraryDesc;
 
     els.footerDisclaimer.innerHTML = `<strong>${escapeHtml(copy.footerDisclaimerLead)}</strong> ${escapeHtml(copy.footerDisclaimerBody)}`;
-    els.footerMeta.innerHTML = `${escapeHtml(copy.footerMetaPrefix)}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>${escapeHtml(copy.footerMetaMid)}<a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>`;
+    els.footerMeta.textContent = copy.footerMetaPrefix;
   }
 
   function renderAll() {

@@ -872,17 +872,25 @@ textarea {
   cursor: crosshair !important;
 }
 
-/* Desaturated clean map look & Era filters */
-.map-card[data-basemap="osm"] .leaflet-tile-pane {
-  filter: saturate(0.45) contrast(0.96) brightness(1.03);
+/* Minimalist light-gray styling applied ONLY to map tiles (never markers/overlays/tooltips) */
+.map-minimal-tiles .leaflet-tile-pane {
+  filter: grayscale(100%) brightness(1.06) contrast(0.86);
 }
 
-.map-card[data-era="1960"] .leaflet-tile-pane {
-  filter: sepia(0.42) contrast(0.96) brightness(0.97) saturate(0.7);
+.map-card[data-era="1960"] .map-container.map-minimal-tiles .leaflet-tile-pane {
+  filter: grayscale(85%) sepia(0.42) brightness(1.02) contrast(0.88);
 }
 
-.map-card[data-era="1990"] .leaflet-tile-pane {
-  filter: sepia(0.16) saturate(0.55) contrast(0.97) brightness(0.99);
+.map-card[data-era="1990"] .map-container.map-minimal-tiles .leaflet-tile-pane {
+  filter: grayscale(55%) sepia(0.18) brightness(1.03) contrast(0.9);
+}
+
+.map-card[data-era="1960"] .map-container:not(.map-minimal-tiles) .leaflet-tile-pane {
+  filter: sepia(0.38) brightness(0.98) contrast(0.94);
+}
+
+.map-card[data-era="1990"] .map-container:not(.map-minimal-tiles) .leaflet-tile-pane {
+  filter: sepia(0.16) saturate(0.7) brightness(1) contrast(0.96);
 }
 
 .map-card[data-era="1960"]::after {
